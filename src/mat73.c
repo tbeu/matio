@@ -67,6 +67,11 @@ struct ReadGroupInfoIterData
     H5Oget_info_by_name((loc_id), (name), (oinfo), (lapl_id));
 #endif
 
+#if !defined(MAT73_DEFLATE_LEVEL)
+/* Deflate level for numeric and logical data, the level MATLAB itself writes */
+#define MAT73_DEFLATE_LEVEL 3
+#endif
+
 #if !defined(MAX_RANK)
 /* Maximal number of dimensions for stack allocated temporary dimension arrays */
 #define MAX_RANK (3)
@@ -2373,7 +2378,7 @@ Mat_VarWriteLogical73(hid_t id, matvar_t *matvar, const char *name, hsize_t *dim
                 return MATIO_E_OUT_OF_MEMORY;
             }
         }
-        H5Pset_deflate(plist, 9);
+        H5Pset_deflate(plist, MAT73_DEFLATE_LEVEL);
     } else {
         plist = H5P_DEFAULT;
     }
@@ -2468,7 +2473,7 @@ Mat_VarWriteNumeric73(hid_t id, matvar_t *matvar, const char *name, hsize_t *dim
             }
         }
         if ( matvar->compression == MAT_COMPRESSION_ZLIB )
-            H5Pset_deflate(plist, 9);
+            H5Pset_deflate(plist, MAT73_DEFLATE_LEVEL);
     } else {
         plist = H5P_DEFAULT;
     }
