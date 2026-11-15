@@ -77,6 +77,8 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(datasets_dir)/packed_field_name_compressed_le.mat \
                  $(datasets_dir)/packed_field_name_uncompressed_le.mat \
                  $(datasets_dir)/field_array_name_uncompressed_le.mat \
+                 $(datasets_dir)/single_sparse_compressed_le.mat \
+                 $(datasets_dir)/single_sparse_uncompressed_le.mat \
                  $(datasets_dir)/struct_nullpad_class_name_hdf_le.mat \
                  $(datasets_dir)/small_v4_be.mat \
                  $(datasets_dir)/small_v4_le.mat \
@@ -246,6 +248,7 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(results_dir)/read-field_array_name.out \
                  $(results_dir)/read-issue321.out \
                  $(results_dir)/read-packed_field_name.out \
+                 $(results_dir)/read-single_sparse.out \
                  $(results_dir)/read-nullpad_class_name.out \
                  $(results_dir)/read-v73_fieldnames_reference.out \
                  $(results_dir)/readslab-var1.out \
