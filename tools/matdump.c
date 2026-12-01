@@ -66,13 +66,21 @@ matvar_has_row(const matvar_t *matvar, int row)
     return row >= 0 && (size_t)row < matvar_elem_count(matvar);
 }
 
-/* Narrow a (possibly file-supplied) double to int, mapping non-finite values
- * to 0 and clamping to the int range. A direct cast of a NaN or out-of-range
- * double to int is undefined behavior. */
+/* True when v is neither NaN nor an infinity. The C99 isfinite macro is not
+ * available with all supported compilers, so compare instead. */
+static int
+double_is_finite(double v)
+{
+    return v == v && v < HUGE_VAL && v > -HUGE_VAL;
+}
+
+/* Narrow a (possibly file-supplied) double to int, mapping NaN to 0 and
+ * saturating to the int range. A direct cast of a NaN or out-of-range double
+ * to int is undefined behavior. */
 static int
 double_to_int(double v)
 {
-    if ( !isfinite(v) )
+    if ( v != v )
         return 0;
     if ( v >= (double)INT_MAX )
         return INT_MAX;
@@ -307,7 +315,7 @@ snprint_datetime_ms(double ms, char *buf, size_t bufsz)
     double sec = ms / 1000.0;
     int days, year, month, day, is_leap, dim;
 
-    if ( !isfinite(sec) )
+    if ( !double_is_finite(sec) )
         return mat_snprintf(buf, bufsz, "NaT");
 
     /* Convert seconds since Unix epoch to days, rounding toward zero */
@@ -408,7 +416,7 @@ snprint_duration_ms(double ms, char *buf, size_t bufsz)
     int hours, minutes, seconds;
     int neg = 0;
 
-    if ( !isfinite(total_sec) )
+    if ( !double_is_finite(total_sec) )
         return mat_snprintf(buf, bufsz, "NaN");
 
     if ( total_sec < 0 ) {
