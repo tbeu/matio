@@ -1672,6 +1672,53 @@ test_readvar(const char *inputfile, const char *var, const char *output)
 }
 
 static int
+test_readdata(const char *inputfile, const char *var)
+{
+    int err = 0;
+    mat_t *mat = Mat_Open(inputfile, MAT_ACC_RDONLY);
+    matvar_t *matvar;
+
+    if ( NULL == mat )
+        return 1;
+    matvar = Mat_VarReadInfo(mat, var);
+    if ( NULL == matvar || Mat_VarReadDataAll(mat, matvar) ) {
+        err = 1;
+    } else {
+#if defined(MAT73) && MAT73
+        /* Once the data is read, only the variable itself keeps an HDF5 object open */
+        if ( MAT_FT_MAT73 == Mat_GetVersion(mat) ) {
+            ssize_t nobj = H5Fget_obj_count(*(hid_t *)mat->fp,
+                                            H5F_OBJ_DATASET | H5F_OBJ_GROUP | H5F_OBJ_LOCAL);
+            if ( 1 != nobj )
+                err = 1;
+        }
+#endif
+        if ( (MAT_C_STRUCT == matvar->class_type || MAT_C_CELL == matvar->class_type) &&
+             NULL != matvar->data && matvar->data_size > 0 ) {
+            matvar_t **elems = (matvar_t **)matvar->data;
+            size_t i, n = matvar->nbytes / matvar->data_size;
+            /* Read the first value of each element again, alternating both functions */
+            for ( i = 0; i < n; i++ ) {
+                matvar_t *e = elems[i];
+                int start[2] = {0, 0}, stride[2] = {1, 1}, edge[2] = {1, 1};
+                double buf;
+                if ( NULL == e || e->class_type < MAT_C_DOUBLE || e->class_type > MAT_C_UINT64 ||
+                     e->isComplex || 0 == e->nbytes || e->data_size <= 0 ||
+                     (size_t)e->data_size > sizeof(buf) )
+                    continue;
+                if ( (i % 2 && 2 == e->rank ? Mat_VarReadData(mat, e, &buf, start, stride, edge)
+                                            : Mat_VarReadDataLinear(mat, e, &buf, 0, 1, 1)) ||
+                     memcmp(&buf, e->data, e->data_size) )
+                    err = 1;
+            }
+        }
+    }
+    Mat_VarFree(matvar);
+    Mat_Close(mat);
+    return err;
+}
+
+static int
 test_write_empty_struct(const char *output_name)
 {
     int err = 0;
@@ -4633,6 +4680,16 @@ main(int argc, char *argv[])
                 err++;
             } else {
                 err += test_readvar(argv[k], argv[k + 1], output_name);
+                k += 2;
+            }
+            ntests++;
+        } else if ( !strcasecmp(argv[k], "readdata") ) {
+            k++;
+            if ( argc - k < 2 ) {
+                Mat_Critical("Must specify the input file and variable respectively");
+                err++;
+            } else {
+                err += test_readdata(argv[k], argv[k + 1]);
                 k += 2;
             }
             ntests++;
