@@ -145,7 +145,10 @@ static int Mat_VarWriteRef(hid_t id, matvar_t *matvar, enum matio_compression co
 /** Metadata block allocation size in bytes */
 #define META_BLOCK_SIZE 65536
 
-/** @brief Create an HDF5 simple dataspace from matvar dimensions */
+/** @brief Create an HDF5 simple dataspace from matvar dimensions
+ *
+ * The dimensions are reversed to match the file dataspace.
+ */
 static hid_t
 Mat_dims_to_space(int rank, const size_t *dims)
 {
@@ -155,7 +158,7 @@ Mat_dims_to_space(int rank, const size_t *dims)
     if ( NULL == h5dims )
         return H5Screate(H5S_SCALAR);
     for ( i = 0; i < rank; i++ )
-        h5dims[i] = (hsize_t)dims[i];
+        h5dims[i] = (hsize_t)dims[rank - i - 1];
     space_id = H5Screate_simple(rank, h5dims, NULL);
     free(h5dims);
     return space_id;
@@ -1775,8 +1778,7 @@ Mat_H5ReadNextReferenceData(matvar_t *matvar, mat_t *mat)
                 matvar->data = ComplexCalloc(matvar->nbytes);
             }
             if ( NULL != matvar->data ) {
-                hsize_t hnelems = (hsize_t)nelems;
-                hid_t mem_space_id = H5Screate_simple(1, &hnelems, NULL);
+                hid_t mem_space_id = Mat_dims_to_space(matvar->rank, matvar->dims);
                 err = Mat_H5ReadData(matvar->internal->id, data_type_id, mem_space_id, H5S_ALL,
                                      matvar->isComplex, matvar->data);
                 H5Sclose(mem_space_id);
@@ -3312,8 +3314,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
                 matvar->data = ComplexCalloc(matvar->nbytes);
             }
             if ( NULL != matvar->data ) {
-                hsize_t hnelems = (hsize_t)nelems;
-                hid_t mem_space_id = H5Screate_simple(1, &hnelems, NULL);
+                hid_t mem_space_id = Mat_dims_to_space(matvar->rank, matvar->dims);
                 err = Mat_H5ReadData(dset_id, ClassType2H5T(matvar->class_type), mem_space_id,
                                      H5S_ALL, matvar->isComplex, matvar->data);
                 H5Sclose(mem_space_id);
@@ -3357,8 +3358,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
                 }
                 matvar->data = malloc(matvar->nbytes);
                 if ( NULL != matvar->data ) {
-                    hsize_t hnelems = (hsize_t)nelems;
-                    hid_t mem_space_id = H5Screate_simple(1, &hnelems, NULL);
+                    hid_t mem_space_id = Mat_dims_to_space(matvar->rank, matvar->dims);
                     herr_t herr = H5Dread(dset_id, DataType2H5T(matvar->data_type), mem_space_id,
                                           H5S_ALL, H5P_DEFAULT, matvar->data);
                     H5Sclose(mem_space_id);
