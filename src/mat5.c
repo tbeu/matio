@@ -2201,7 +2201,7 @@ ReadNextStructField(mat_t *mat, matvar_t *matvar)
                         (void)Mat_uint32Swap(buf);
                         (void)Mat_uint32Swap(buf + 1);
                     }
-                    if ( (buf[0] & 0xffff0000) == 0 && buf[1] > 0 ) {
+                    if ( buf[0] == MAT_T_INT8 && buf[1] > 0 ) {
                         const mat_uint32_t name_len = buf[1] + (8 - buf[1] % 8) % 8;
                         (void)MatSeek(mat, name_len, SEEK_CUR);
                         bytesread += name_len;
