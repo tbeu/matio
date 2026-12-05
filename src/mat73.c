@@ -1700,6 +1700,30 @@ Mat_H5ReadData(hid_t dset_id, hid_t h5_type, hid_t mem_space, hid_t dset_space, 
     return MATIO_E_NO_ERROR;
 }
 
+/* Close the HDF5 object of a nested variable once its data is in memory, so
+ * reading many nested variables does not keep them all open until Mat_VarFree.
+ * The object reference in hdf5_ref lets Mat_H5ReopenId open it again. */
+static void
+Mat_H5ReleaseId(matvar_t *matvar)
+{
+    if ( matvar->internal->id < 0 ||
+         (0 == matvar->internal->hdf5_ref &&
+          H5Rcreate(&matvar->internal->hdf5_ref, matvar->internal->id, ".", H5R_OBJECT, -1) < 0) )
+        return;
+    if ( H5Oclose(matvar->internal->id) >= 0 )
+        matvar->internal->id = H5I_INVALID_HID;
+}
+
+/* Open the HDF5 object of a variable again after Mat_H5ReleaseId closed it */
+static hid_t
+Mat_H5ReopenId(mat_t *mat, matvar_t *matvar)
+{
+    if ( matvar->internal->id < 0 && 0 < matvar->internal->hdf5_ref )
+        matvar->internal->id =
+            H5RDEREFERENCE(*(hid_t *)mat->fp, H5R_OBJECT, &matvar->internal->hdf5_ref);
+    return matvar->internal->id;
+}
+
 static int
 Mat_H5ReadNextReferenceData(matvar_t *matvar, mat_t *mat)
 {
@@ -1708,7 +1732,7 @@ Mat_H5ReadNextReferenceData(matvar_t *matvar, mat_t *mat)
 
     if ( NULL == mat || NULL == matvar )
         return MATIO_E_BAD_ARGUMENT;
-    if ( matvar->internal->id < 0 )
+    if ( Mat_H5ReopenId(mat, matvar) < 0 )
         return MATIO_E_FAIL_TO_IDENTIFY;
 
     if ( mat->ref_depth >= MAX_REF_DEPTH ) {
@@ -1824,6 +1848,8 @@ Mat_H5ReadNextReferenceData(matvar_t *matvar, mat_t *mat)
     }
 
 done_ref:
+    if ( MATIO_E_NO_ERROR == err )
+        Mat_H5ReleaseId(matvar);
     mat->ref_depth--;
     return err;
 }
@@ -3257,7 +3283,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
 
     if ( NULL == mat || NULL == matvar )
         return MATIO_E_BAD_ARGUMENT;
-    else if ( matvar->internal->id < 0 )
+    else if ( Mat_H5ReopenId(mat, matvar) < 0 )
         return MATIO_E_FAIL_TO_IDENTIFY;
 
     err = Mat_H5RejectExternalStorage(matvar->internal->id);
@@ -3735,6 +3761,8 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
     }
 done:
     mat->ref_depth--;
+    if ( MATIO_E_NO_ERROR == err && mat->ref_depth > 0 ) /* nested variable */
+        Mat_H5ReleaseId(matvar);
     return err;
 }
 
@@ -3764,7 +3792,7 @@ Mat_VarReadData73(mat_t *mat, matvar_t *matvar, void *data, const int *start, co
     if ( NULL == mat || NULL == matvar || NULL == data || NULL == start || NULL == stride ||
          NULL == edge )
         return MATIO_E_BAD_ARGUMENT;
-    else if ( matvar->internal->id < 0 )
+    else if ( Mat_H5ReopenId(mat, matvar) < 0 )
         return MATIO_E_FAIL_TO_IDENTIFY;
 
     err = Mat_H5RejectExternalStorage(matvar->internal->id);
@@ -3852,7 +3880,7 @@ Mat_VarReadDataLinear73(mat_t *mat, matvar_t *matvar, void *data, int start, int
 
     if ( NULL == mat || NULL == matvar || NULL == data )
         return MATIO_E_BAD_ARGUMENT;
-    else if ( matvar->internal->id < 0 )
+    else if ( Mat_H5ReopenId(mat, matvar) < 0 )
         return MATIO_E_FAIL_TO_IDENTIFY;
 
     if ( edge <= 0 || stride <= 0 || start < 0 )
