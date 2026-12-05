@@ -98,6 +98,7 @@ static int Mat_H5ReadDatasetInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id);
 static int Mat_H5ReadGroupInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id);
 static int Mat_H5ReadNextReferenceInfo(hid_t ref_id, matvar_t *matvar, mat_t *mat);
 static int Mat_H5ReadNextReferenceData(matvar_t *matvar, mat_t *mat);
+static void Mat_H5ReleaseId(matvar_t *matvar);
 static int Mat_VarWriteEmpty(hid_t id, matvar_t *matvar, const char *name, const char *class_name);
 static int Mat_VarWriteCell73(hid_t id, matvar_t *matvar, const char *name, hid_t *refs_id,
                               hsize_t *dims);
@@ -1482,6 +1483,8 @@ Mat_H5ReadGroupInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id)
                         break;
                     }
                     err = Mat_H5ReadDatasetInfo(mat, fields[k], field_id);
+                    if ( MATIO_E_NO_ERROR == err )
+                        Mat_H5ReleaseId(fields[k]);
                 }
             } else if ( object_info.type == H5O_TYPE_GROUP ) {
                 field_id = H5Gopen(dset_id, matvar->internal->fieldnames[k], H5P_DEFAULT);
@@ -1497,6 +1500,8 @@ Mat_H5ReadGroupInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id)
                         break;
                     }
                     err = Mat_H5ReadGroupInfo(mat, fields[k], field_id);
+                    if ( MATIO_E_NO_ERROR == err )
+                        Mat_H5ReleaseId(fields[k]);
                 }
             }
             if ( err ) {
@@ -1588,6 +1593,8 @@ Mat_H5ReadNextReferenceInfo(hid_t ref_id, matvar_t *matvar, mat_t *mat)
             break;
     }
 
+    if ( MATIO_E_NO_ERROR == err )
+        Mat_H5ReleaseId(matvar);
     mat->ref_depth--;
     return err;
 }
@@ -1700,7 +1707,7 @@ Mat_H5ReadData(hid_t dset_id, hid_t h5_type, hid_t mem_space, hid_t dset_space, 
     return MATIO_E_NO_ERROR;
 }
 
-/* Close the HDF5 object of a nested variable once its data is in memory, so
+/* Close the HDF5 object of a nested variable once its info or data is read, so
  * reading many nested variables does not keep them all open until Mat_VarFree.
  * The object reference in hdf5_ref lets Mat_H5ReopenId open it again. */
 static void
@@ -1829,13 +1836,7 @@ Mat_H5ReadNextReferenceData(matvar_t *matvar, mat_t *mat)
                 nelems = matvar->nbytes / matvar->data_size;
                 fields = (matvar_t **)matvar->data;
                 for ( i = 0; i < nelems; i++ ) {
-                    if ( NULL != fields[i] && 0 < fields[i]->internal->hdf5_ref &&
-                         fields[i]->internal->id >= 0 ) {
-                        /* Dataset of references */
-                        err = Mat_H5ReadNextReferenceData(fields[i], mat);
-                    } else {
-                        err = Mat_VarRead73(mat, fields[i]);
-                    }
+                    err = Mat_VarRead73(mat, fields[i]);
                     if ( err ) {
                         break;
                     }
@@ -3279,7 +3280,7 @@ int
 Mat_VarRead73(mat_t *mat, matvar_t *matvar)
 {
     int err;
-    hid_t dset_id, ref_id;
+    hid_t dset_id;
 
     if ( NULL == mat || NULL == matvar )
         return MATIO_E_BAD_ARGUMENT;
@@ -3324,15 +3325,8 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
             if ( nelems < 1 )
                 break;
 
-            ref_id = matvar->internal->id;
-            H5Iinc_ref(ref_id);
-
-            if ( 0 < matvar->internal->hdf5_ref ) {
-                dset_id = H5RDEREFERENCE(ref_id, H5R_OBJECT, &matvar->internal->hdf5_ref);
-            } else {
-                dset_id = ref_id;
-                H5Iinc_ref(dset_id);
-            }
+            dset_id = matvar->internal->id;
+            H5Iinc_ref(dset_id);
 
             if ( !matvar->isComplex ) {
                 matvar->data = malloc(matvar->nbytes);
@@ -3354,7 +3348,6 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
                 }
             }
             H5Dclose(dset_id);
-            H5Dclose(ref_id);
             break;
         }
         case MAT_C_CHAR: {
@@ -3420,13 +3413,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
 
             fields = (matvar_t **)matvar->data;
             for ( i = 0; i < nelems_x_nfields; i++ ) {
-                if ( NULL != fields[i] && 0 < fields[i]->internal->hdf5_ref &&
-                     fields[i]->internal->id >= 0 ) {
-                    /* Dataset of references */
-                    err = Mat_H5ReadNextReferenceData(fields[i], mat);
-                } else {
-                    err = Mat_VarRead73(mat, fields[i]);
-                }
+                err = Mat_VarRead73(mat, fields[i]);
                 if ( err ) {
                     break;
                 }
@@ -3785,7 +3772,7 @@ Mat_VarReadData73(mat_t *mat, matvar_t *matvar, void *data, const int *start, co
                   const int *edge)
 {
     int err, k;
-    hid_t dset_id, ref_id, dset_space, mem_space;
+    hid_t dset_id, dset_space, mem_space;
     hsize_t *dset_start_stride_edge;
     hsize_t *dset_start, *dset_stride, *dset_edge;
 
@@ -3826,15 +3813,8 @@ Mat_VarReadData73(mat_t *mat, matvar_t *matvar, void *data, const int *start, co
         case MAT_C_UINT16:
         case MAT_C_INT8:
         case MAT_C_UINT8:
-            ref_id = matvar->internal->id;
-            H5Iinc_ref(ref_id);
-
-            if ( 0 < matvar->internal->hdf5_ref ) {
-                dset_id = H5RDEREFERENCE(ref_id, H5R_OBJECT, &matvar->internal->hdf5_ref);
-            } else {
-                dset_id = ref_id;
-                H5Iinc_ref(dset_id);
-            }
+            dset_id = matvar->internal->id;
+            H5Iinc_ref(dset_id);
 
             dset_space = H5Dget_space(dset_id);
             H5Sselect_hyperslab(dset_space, H5S_SELECT_SET, dset_start, dset_stride, dset_edge,
@@ -3843,7 +3823,6 @@ Mat_VarReadData73(mat_t *mat, matvar_t *matvar, void *data, const int *start, co
                                  matvar->isComplex, data);
             H5Sclose(dset_space);
             H5Dclose(dset_id);
-            H5Dclose(ref_id);
             break;
         default:
             err = MATIO_E_FAIL_TO_IDENTIFY;

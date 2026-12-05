@@ -1681,6 +1681,12 @@ test_readdata(const char *inputfile, const char *var)
     if ( NULL == mat )
         return 1;
     matvar = Mat_VarReadInfo(mat, var);
+#if defined(MAT73) && MAT73
+    /* Reading the info leaves only the variable itself open */
+    if ( NULL != matvar && MAT_FT_MAT73 == Mat_GetVersion(mat) &&
+         1 != H5Fget_obj_count(*(hid_t *)mat->fp, H5F_OBJ_DATASET | H5F_OBJ_GROUP | H5F_OBJ_LOCAL) )
+        err = 1;
+#endif
     if ( NULL == matvar || Mat_VarReadDataAll(mat, matvar) ) {
         err = 1;
     } else {
