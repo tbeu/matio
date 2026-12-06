@@ -191,6 +191,7 @@ AT_SETUP([Read struct with double fields])
 AT_SKIP_IF([test $MAT73 -ne 1])
 AT_CHECK([cp $srcdir/results/read-var28.out expout
          $builddir/test_mat readvar $srcdir/datasets/matio_test_cases_compressed_hdf_le.mat var28],[0],[expout],[])
+AT_CHECK([$builddir/test_mat readdata $srcdir/datasets/matio_test_cases_compressed_hdf_le.mat var28],[0],[],[])
 AT_CLEANUP
 
 AT_SETUP([Read struct with single fields])
@@ -364,6 +365,7 @@ AT_SETUP([Read cell array with double arrays])
 AT_SKIP_IF([test $MAT73 -ne 1])
 AT_CHECK([cp $srcdir/results/read-var53.out expout
          $builddir/test_mat readvar $srcdir/datasets/matio_test_cases_compressed_hdf_le.mat var53],[0],[expout],[])
+AT_CHECK([$builddir/test_mat readdata $srcdir/datasets/matio_test_cases_compressed_hdf_le.mat var53],[0],[],[])
 AT_CLEANUP
 
 AT_SETUP([Read cell array with single arrays])
