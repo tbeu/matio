@@ -14,7 +14,6 @@
 #include "matio_private.h"
 #include "mat5.h"
 #include "mcos.h"
-#include <limits.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2536,70 +2535,6 @@ WriteType(mat_t *mat, matvar_t *matvar)
     return err;
 }
 
-/** @brief Whether GetCellArrayFieldBufSize and GetStructFieldBufSize give the size that is written
- *
- * True for numbers, UTF-16 text, and cells and structs of those, where every cell element has a
- * name of at most 4 characters, so that its name element takes 8 bytes as the size functions assume.
- *
- * @ingroup mat_internal
- */
-static int
-SizeIsExact5(const matvar_t *matvar)
-{
-    size_t nelems = 1, n, i;
-    matvar_t **items;
-
-    if ( NULL == matvar || Mat_MulDims(matvar, &nelems) )
-        return 0;
-    switch ( matvar->class_type ) {
-        case MAT_C_DOUBLE:
-        case MAT_C_SINGLE:
-        case MAT_C_INT64:
-        case MAT_C_UINT64:
-        case MAT_C_INT32:
-        case MAT_C_UINT32:
-        case MAT_C_INT16:
-        case MAT_C_UINT16:
-        case MAT_C_INT8:
-        case MAT_C_UINT8:
-            if ( 0 == nelems )
-                return 1;
-            if ( NULL == matvar->data )
-                return 0;
-            if ( matvar->isComplex ) {
-                const mat_complex_split_t *z = (const mat_complex_split_t *)matvar->data;
-                return NULL != z->Re && NULL != z->Im;
-            }
-            return 1;
-        case MAT_C_CHAR:
-            return !matvar->isComplex &&
-                   (MAT_T_UTF16 == matvar->data_type || MAT_T_UINT16 == matvar->data_type) &&
-                   (0 == nelems || NULL != matvar->data);
-        case MAT_C_CELL:
-            if ( 0 == matvar->nbytes || 0 == matvar->data_size || NULL == matvar->data )
-                return 1;
-            n = matvar->nbytes / matvar->data_size;
-            items = (matvar_t **)matvar->data;
-            for ( i = 0; i < n; i++ ) {
-                if ( NULL == items[i] || (NULL != items[i]->name && strlen(items[i]->name) > 4) ||
-                     !SizeIsExact5(items[i]) )
-                    return 0;
-            }
-            return 1;
-        case MAT_C_STRUCT:
-            if ( NULL == matvar->data || Mul(&n, nelems, matvar->internal->num_fields) )
-                return NULL == matvar->data;
-            items = (matvar_t **)matvar->data;
-            for ( i = 0; i < n; i++ ) {
-                if ( !SizeIsExact5(items[i]) )
-                    return 0;
-            }
-            return 1;
-        default:
-            return 0;
-    }
-}
-
 /** @brief Writes the header and data for an element of a cell array
  *
  * @ingroup mat_internal
@@ -2615,10 +2550,10 @@ WriteCellArrayField(mat_t *mat, matvar_t *matvar)
     int array_flags_size = 8, matrix_type = MAT_T_MATRIX;
     const mat_uint32_t pad4 = 0;
     const mat_uint8_t pad1 = 0;
-    int nBytes, i, known;
+    int nBytes, i;
     mat_off_t start = 0, end = 0;
     size_t buf_size = 0;
-    mat_uint32_t known_size;
+    mat_uint32_t tag_size;
 
     if ( matvar == NULL || mat == NULL )
         return MATIO_E_BAD_ARGUMENT;
@@ -2628,20 +2563,19 @@ WriteCellArrayField(mat_t *mat, matvar_t *matvar)
     if ( matvar->class_type == MAT_C_SPARSE && NULL == matvar->data )
         matvar->class_type = MAT_C_EMPTY;
 
-    /* A known size goes straight into the tag. Patching it afterwards needs two seeks, and each
-     * seek flushes the file buffer. The padding after the data is computed from an int, so only
-     * sizes up to INT_MAX are known. */
-    known = (NULL == matvar->name || strlen(matvar->name) <= 4) && SizeIsExact5(matvar) &&
-            0 == GetCellArrayFieldBufSize(matvar, &buf_size) && buf_size <= (size_t)INT_MAX;
-    known_size = (mat_uint32_t)buf_size;
+    /* Write the expected size now, so that the tag only needs patching (two seeks that each
+     * flush the file buffer) if the written size differs */
+    if ( MAT_C_EMPTY == matvar->class_type || GetCellArrayFieldBufSize(matvar, &buf_size) ||
+         buf_size > UINT32_MAX )
+        buf_size = 0;
+    tag_size = (mat_uint32_t)buf_size;
     fwrite(&matrix_type, 4, 1, (FILE *)mat->fp);
-    fwrite(known ? &known_size : &pad4, 4, 1, (FILE *)mat->fp);
+    fwrite(&tag_size, 4, 1, (FILE *)mat->fp);
     if ( MAT_C_EMPTY == matvar->class_type ) {
         /* exit early if this is an empty data */
         return MATIO_E_NO_ERROR;
     }
-    if ( !known )
-        start = MatTell(mat);
+    start = MatTell(mat);
 
     /* Array Flags */
     array_flags = matvar->class_type & CLASS_TYPE_MASK;
@@ -2700,10 +2634,10 @@ WriteCellArrayField(mat_t *mat, matvar_t *matvar)
         if ( err )
             return err;
     }
-    if ( known )
-        return MATIO_E_NO_ERROR;
     end = MatTell(mat);
     if ( start != -1L && end != -1L ) {
+        if ( end - start == (mat_off_t)tag_size )
+            return MATIO_E_NO_ERROR;
         nBytes = (int)(end - start);
         (void)MatSeek(mat, (mat_off_t) - (nBytes + 4), SEEK_CUR);
         fwrite(&nBytes, 4, 1, (FILE *)mat->fp);
@@ -3064,10 +2998,10 @@ WriteStructField(mat_t *mat, matvar_t *matvar)
     int array_flags_type = MAT_T_UINT32, dims_array_type = MAT_T_INT32;
     int array_flags_size = 8, matrix_type = MAT_T_MATRIX;
     const mat_uint32_t pad4 = 0;
-    int nBytes, i, nzmax = 0, known;
+    int nBytes, i, nzmax = 0;
     mat_off_t start = 0, end = 0;
     size_t buf_size = 0;
-    mat_uint32_t known_size;
+    mat_uint32_t tag_size;
 
     if ( mat == NULL )
         return MATIO_E_BAD_ARGUMENT;
@@ -3083,18 +3017,18 @@ WriteStructField(mat_t *mat, matvar_t *matvar)
     if ( matvar->class_type == MAT_C_SPARSE && NULL == matvar->data )
         matvar->class_type = MAT_C_EMPTY;
 
-    /* A known size goes straight into the tag, see WriteCellArrayField */
-    known = SizeIsExact5(matvar) && 0 == GetStructFieldBufSize(matvar, &buf_size) &&
-            buf_size <= (size_t)INT_MAX;
-    known_size = (mat_uint32_t)buf_size;
+    /* Write the expected size now, see WriteCellArrayField */
+    if ( MAT_C_EMPTY == matvar->class_type || GetStructFieldBufSize(matvar, &buf_size) ||
+         buf_size > UINT32_MAX )
+        buf_size = 0;
+    tag_size = (mat_uint32_t)buf_size;
     fwrite(&matrix_type, 4, 1, (FILE *)mat->fp);
-    fwrite(known ? &known_size : &pad4, 4, 1, (FILE *)mat->fp);
+    fwrite(&tag_size, 4, 1, (FILE *)mat->fp);
     if ( MAT_C_EMPTY == matvar->class_type ) {
         /* exit early if this is an empty data */
         return MATIO_E_NO_ERROR;
     }
-    if ( !known )
-        start = MatTell(mat);
+    start = MatTell(mat);
 
     /* Array Flags */
     array_flags = matvar->class_type & CLASS_TYPE_MASK;
@@ -3134,10 +3068,10 @@ WriteStructField(mat_t *mat, matvar_t *matvar)
         if ( err )
             return err;
     }
-    if ( known )
-        return MATIO_E_NO_ERROR;
     end = MatTell(mat);
     if ( start != -1L && end != -1L ) {
+        if ( end - start == (mat_off_t)tag_size )
+            return MATIO_E_NO_ERROR;
         nBytes = (int)(end - start);
         (void)MatSeek(mat, (mat_off_t) - (nBytes + 4), SEEK_CUR);
         fwrite(&nBytes, 4, 1, (FILE *)mat->fp);
