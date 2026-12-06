@@ -1,0 +1,15 @@
+      Name: s
+      Rank: 2
+Class Type: Structure
+Fields[2] {
+1 2 3 
+      Name: label
+      Rank: 2
+Dimensions: 1 x 3
+Class Type: Character Array
+ Data Type: 16-bit, unsigned integer
+{
+abc
+}
+}
+42 

@@ -389,3 +389,8 @@ AT_KEYWORDS([packed])
 AT_CHECK([cp $srcdir/results/read-packed_field_name.out expout
          $builddir/../tools/matdump -d $srcdir/datasets/packed_field_name_uncompressed_le.mat],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Read struct with field array name])
+AT_CHECK([cp $srcdir/results/read-field_array_name.out expout
+         $builddir/../tools/matdump -d $srcdir/datasets/field_array_name_uncompressed_le.mat],[0],[expout],[])
+AT_CLEANUP
