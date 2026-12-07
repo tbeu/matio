@@ -143,7 +143,7 @@ snprint_char(char *buf, size_t bufsz, const matvar_t *matvar)
 {
     size_t len, i;
     int pos = 0;
-    if ( NULL == matvar || NULL == matvar->data || matvar->class_type != MAT_C_CHAR )
+    if ( 0 == bufsz || NULL == matvar || NULL == matvar->data || matvar->class_type != MAT_C_CHAR )
         return 0;
     if ( matvar->data_type == MAT_T_UINT16 || matvar->data_type == MAT_T_UTF16 ) {
         const mat_uint16_t *u16 = (const mat_uint16_t *)matvar->data;
