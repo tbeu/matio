@@ -634,7 +634,7 @@ GetPropertySetForObject(const mcos_subsystem_t *ss, const mcos_object_info_t *ob
 }
 
 static matvar_t *
-GetDefaultPropsForClass(const mcos_subsystem_t *ss, mat_uint32_t class_id)
+GetDefaultPropsForClass(const mcos_subsystem_t *ss, const mcos_object_info_t *obj_info)
 {
     matvar_t **default_cells = NULL;
     size_t ndefaults = 1;
@@ -642,14 +642,18 @@ GetDefaultPropsForClass(const mcos_subsystem_t *ss, mat_uint32_t class_id)
     if ( ss == NULL || ss->defaults == NULL || ss->defaults->class_type != MAT_C_CELL )
         return NULL;
 
+    /* A saveobj return value replaces the object, so class defaults do not apply */
+    if ( obj_info->saveobj_id > 0 && obj_info->saveobj_id <= ss->num_saveobj_props )
+        return NULL;
+
     if ( Mat_MulDims(ss->defaults, &ndefaults) )
         return NULL;
 
     default_cells = (matvar_t **)ss->defaults->data;
-    if ( default_cells == NULL || class_id >= ndefaults )
+    if ( default_cells == NULL || obj_info->class_id >= ndefaults )
         return NULL;
 
-    return default_cells[class_id];
+    return default_cells[obj_info->class_id];
 }
 
 static int
@@ -752,7 +756,7 @@ EnterFieldNameObject(const mcos_subsystem_t *ss, mat_uint32_t obj_id, char ***al
         }
     }
 
-    default_props = GetDefaultPropsForClass(ss, obj_info->class_id);
+    default_props = GetDefaultPropsForClass(ss, obj_info);
     err = CollectFieldNamesFromStruct(default_props, all_fieldnames, count, capacity);
     if ( err )
         return err;
@@ -912,7 +916,7 @@ GetFieldValueFromObject(const mcos_subsystem_t *ss, mat_uint32_t obj_id, const c
             if ( EnterFieldValueObject(ss, child_id, fname, visited, stack, &top, &result) )
                 return result;
         } else {
-            const matvar_t *default_props = GetDefaultPropsForClass(ss, obj_info->class_id);
+            const matvar_t *default_props = GetDefaultPropsForClass(ss, obj_info);
             top--;
             if ( default_props != NULL && default_props->class_type == MAT_C_STRUCT ) {
                 const matvar_t *def_field = Mat_VarGetStructFieldByName(default_props, fname, 0);
