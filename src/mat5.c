@@ -2552,6 +2552,8 @@ WriteCellArrayField(mat_t *mat, matvar_t *matvar)
     const mat_uint8_t pad1 = 0;
     int nBytes, i;
     mat_off_t start = 0, end = 0;
+    size_t buf_size = 0;
+    mat_uint32_t tag_size;
 
     if ( matvar == NULL || mat == NULL )
         return MATIO_E_BAD_ARGUMENT;
@@ -2561,8 +2563,14 @@ WriteCellArrayField(mat_t *mat, matvar_t *matvar)
     if ( matvar->class_type == MAT_C_SPARSE && NULL == matvar->data )
         matvar->class_type = MAT_C_EMPTY;
 
+    /* Write the expected size now, so that the tag only needs patching (two seeks that each
+     * flush the file buffer) if the written size differs */
+    if ( MAT_C_EMPTY == matvar->class_type || GetCellArrayFieldBufSize(matvar, &buf_size) ||
+         buf_size > UINT32_MAX )
+        buf_size = 0;
+    tag_size = (mat_uint32_t)buf_size;
     fwrite(&matrix_type, 4, 1, (FILE *)mat->fp);
-    fwrite(&pad4, 4, 1, (FILE *)mat->fp);
+    fwrite(&tag_size, 4, 1, (FILE *)mat->fp);
     if ( MAT_C_EMPTY == matvar->class_type ) {
         /* exit early if this is an empty data */
         return MATIO_E_NO_ERROR;
@@ -2628,6 +2636,8 @@ WriteCellArrayField(mat_t *mat, matvar_t *matvar)
     }
     end = MatTell(mat);
     if ( start != -1L && end != -1L ) {
+        if ( end - start == (mat_off_t)tag_size )
+            return MATIO_E_NO_ERROR;
         nBytes = (int)(end - start);
         (void)MatSeek(mat, (mat_off_t) - (nBytes + 4), SEEK_CUR);
         fwrite(&nBytes, 4, 1, (FILE *)mat->fp);
@@ -2990,6 +3000,8 @@ WriteStructField(mat_t *mat, matvar_t *matvar)
     const mat_uint32_t pad4 = 0;
     int nBytes, i, nzmax = 0;
     mat_off_t start = 0, end = 0;
+    size_t buf_size = 0;
+    mat_uint32_t tag_size;
 
     if ( mat == NULL )
         return MATIO_E_BAD_ARGUMENT;
@@ -3005,8 +3017,13 @@ WriteStructField(mat_t *mat, matvar_t *matvar)
     if ( matvar->class_type == MAT_C_SPARSE && NULL == matvar->data )
         matvar->class_type = MAT_C_EMPTY;
 
+    /* Write the expected size now, see WriteCellArrayField */
+    if ( MAT_C_EMPTY == matvar->class_type || GetStructFieldBufSize(matvar, &buf_size) ||
+         buf_size > UINT32_MAX )
+        buf_size = 0;
+    tag_size = (mat_uint32_t)buf_size;
     fwrite(&matrix_type, 4, 1, (FILE *)mat->fp);
-    fwrite(&pad4, 4, 1, (FILE *)mat->fp);
+    fwrite(&tag_size, 4, 1, (FILE *)mat->fp);
     if ( MAT_C_EMPTY == matvar->class_type ) {
         /* exit early if this is an empty data */
         return MATIO_E_NO_ERROR;
@@ -3053,6 +3070,8 @@ WriteStructField(mat_t *mat, matvar_t *matvar)
     }
     end = MatTell(mat);
     if ( start != -1L && end != -1L ) {
+        if ( end - start == (mat_off_t)tag_size )
+            return MATIO_E_NO_ERROR;
         nBytes = (int)(end - start);
         (void)MatSeek(mat, (mat_off_t) - (nBytes + 4), SEEK_CUR);
         fwrite(&nBytes, 4, 1, (FILE *)mat->fp);
