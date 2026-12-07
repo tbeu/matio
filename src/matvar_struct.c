@@ -559,6 +559,8 @@ Mat_VarGetStructsLinear(const matvar_t *matvar, int start, int stride, int edge,
     } else {
         struct_slab->data = NULL;
     }
+    /* The result is an edge x 1 column vector, whatever the rank of matvar */
+    struct_slab->rank = 2;
     struct_slab->dims[0] = edge;
     struct_slab->dims[1] = 1;
     fields = (matvar_t **)struct_slab->data;

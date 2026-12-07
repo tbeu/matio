@@ -3171,6 +3171,22 @@ test_struct_api_getlinear(void)
 
     Mat_VarFree(matvar);
 
+    /* Linearly index a rank 3 structure: the result is a column vector */
+    {
+        size_t dims3[3] = {2, 2, 3};
+        const char *fieldnames3[2] = {"r", NULL};
+        matvar = Mat_VarCreateStruct2("b", 3, dims3, fieldnames3);
+        for ( i = 0; i < 12; i++ ) {
+            matvar_t *field = Mat_VarCreate(NULL, MAT_C_DOUBLE, MAT_T_DOUBLE, 2, dims, r + i,
+                                            MAT_F_DONT_COPY_DATA);
+            Mat_VarSetStructFieldByName(matvar, "r", i, field);
+        }
+        matvar2 = Mat_VarGetStructsLinear(matvar, 2, 5, 2, 0);
+        Mat_VarPrint(matvar2, 1);
+        Mat_VarFree(matvar2);
+        Mat_VarFree(matvar);
+    }
+
     return err;
 }
 
