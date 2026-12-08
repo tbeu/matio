@@ -124,6 +124,7 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(datasets_dir)/test_v73_fieldnames_reference.mat \
                  $(datasets_dir)/issue321_v73_nofields.mat \
                  $(datasets_dir)/issue365.mat \
+                 $(datasets_dir)/issue396.mat \
                  $(matlab_dir)/test_write_1d_logical.m \
                  $(matlab_dir)/test_write_2d_logical.m \
                  $(matlab_dir)/test_write_1d_numeric.m \
@@ -713,6 +714,7 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(results_dir)/dump-mcos-class_alias.out \
                  $(results_dir)/dump-mcos-class_alias-hd.out \
                  $(results_dir)/dump-mcos-issue365-hd.out \
+                 $(results_dir)/dump-mcos-issue396-hd.out \
                  $(results_dir)/dump-mcos-dynamic_v7.out \
                  $(results_dir)/dump-mcos-dynamic_v7-hd.out \
                  $(results_dir)/dump-mcos-dynamic_v73.out \
