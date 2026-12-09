@@ -422,7 +422,7 @@ Mat_VarGetStructs(const matvar_t *matvar, const int *start, const int *stride, c
     if ( matvar == NULL || start == NULL || stride == NULL || edge == NULL ) {
         return NULL;
     }
-    if ( matvar->rank > 9 ) {
+    if ( matvar->rank < 1 || matvar->rank > 9 ) {
         return NULL;
     }
     if ( matvar->class_type != MAT_C_STRUCT && matvar->class_type != MAT_C_OBJECT ) {
@@ -491,8 +491,10 @@ Mat_VarGetStructs(const matvar_t *matvar, const int *start, const int *stride, c
         }
         idx[0] = start[0];
         I = idx[0];
-        cnt[1]++;
-        idx[1] += stride[1];
+        if ( matvar->rank > 1 ) {
+            cnt[1]++;
+            idx[1] += stride[1];
+        }
         for ( j = 1; j < matvar->rank; j++ ) {
             if ( cnt[j] == (size_t)edge[j] ) {
                 cnt[j] = 0;
