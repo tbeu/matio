@@ -79,7 +79,7 @@ Mat_VarGetCells(const matvar_t *matvar, const int *start, const int *stride, con
     if ( matvar == NULL || matvar->data == NULL || start == NULL || stride == NULL ||
          edge == NULL ) {
         return NULL;
-    } else if ( matvar->rank > 9 ) {
+    } else if ( matvar->rank < 1 || matvar->rank > 9 ) {
         return NULL;
     }
 
@@ -112,8 +112,10 @@ Mat_VarGetCells(const matvar_t *matvar, const int *start, const int *stride, con
         }
         idx[0] = start[0];
         I = idx[0];
-        cnt[1]++;
-        idx[1] += stride[1];
+        if ( matvar->rank > 1 ) {
+            cnt[1]++;
+            idx[1] += stride[1];
+        }
         for ( j = 1; j < matvar->rank; j++ ) {
             if ( cnt[j] == (size_t)edge[j] ) {
                 cnt[j] = 0;

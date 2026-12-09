@@ -3245,6 +3245,23 @@ test_struct_api_get(void)
 
     Mat_VarFree(matvar);
 
+    /* Index a rank 1 structure with 1-element start/stride/edge arrays */
+    {
+        size_t dims1[1] = {4};
+        int start1[1] = {1}, stride1[1] = {2}, edge1[1] = {2};
+        const char *fieldnames1[2] = {"r", NULL};
+        matvar = Mat_VarCreateStruct2("b", 1, dims1, fieldnames1);
+        for ( i = 0; i < 4; i++ ) {
+            matvar_t *field = Mat_VarCreate(NULL, MAT_C_DOUBLE, MAT_T_DOUBLE, 2, dims, r + i,
+                                            MAT_F_DONT_COPY_DATA);
+            Mat_VarSetStructFieldByName(matvar, "r", i, field);
+        }
+        matvar2 = Mat_VarGetStructs(matvar, start1, stride1, edge1, 0);
+        Mat_VarPrint(matvar2, 1);
+        Mat_VarFree(matvar2);
+        Mat_VarFree(matvar);
+    }
+
     return err;
 }
 
@@ -3422,6 +3439,25 @@ test_cell_api_getcells(void)
         free(matvar2);
     }
     Mat_VarFree(matvar);
+
+    /* Index a rank 1 cell array with 1-element start/stride/edge arrays */
+    {
+        size_t dims1[1] = {4};
+        int start1[1] = {1}, stride1[1] = {2}, edge1[1] = {2};
+        matvar = Mat_VarCreate("b", MAT_C_CELL, MAT_T_CELL, 1, dims1, NULL, 0);
+        for ( i = 0; i < 4; i++ ) {
+            matvar_t *cell = Mat_VarCreate(NULL, MAT_C_DOUBLE, MAT_T_DOUBLE, 2, dims, x + i,
+                                           MAT_F_DONT_COPY_DATA);
+            Mat_VarSetCell(matvar, i, cell);
+        }
+        matvar2 = Mat_VarGetCells(matvar, start1, stride1, edge1);
+        if ( NULL != matvar2 ) {
+            for ( i = 0; i < 2; i++ )
+                Mat_VarPrint(matvar2[i], 1);
+            free(matvar2);
+        }
+        Mat_VarFree(matvar);
+    }
 
     return 0;
 }

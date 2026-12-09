@@ -197,3 +197,26 @@ Class Type: Double Precision Array
 -356 
 }
 }
+      Name: b
+      Rank: 1
+Dimensions: 2
+Class Type: Structure
+ Data Type: Structure
+Fields[2] {
+      Name: r
+      Rank: 2
+Dimensions: 1 x 1
+Class Type: Double Precision Array
+ Data Type: IEEE 754 double-precision
+{
+2 
+}
+      Name: r
+      Rank: 2
+Dimensions: 1 x 1
+Class Type: Double Precision Array
+ Data Type: IEEE 754 double-precision
+{
+4 
+}
+}
