@@ -606,7 +606,8 @@ Mat_VarSetStructFieldByIndex(matvar_t *matvar, size_t field_index, size_t index,
     matvar_t *old_field = NULL;
     size_t nelems = 1, nfields;
 
-    if ( matvar == NULL || matvar->class_type != MAT_C_STRUCT || matvar->data == NULL )
+    if ( matvar == NULL || matvar->class_type != MAT_C_STRUCT || matvar->data == NULL ||
+         matvar->internal == NULL )
         return NULL;
 
     err = Mat_MulDims(matvar, &nelems);
@@ -619,10 +620,17 @@ Mat_VarSetStructFieldByIndex(matvar_t *matvar, size_t field_index, size_t index,
         matvar_t **fields = (matvar_t **)matvar->data;
         old_field = fields[index * nfields + field_index];
         fields[index * nfields + field_index] = field;
-        if ( NULL != field->name ) {
-            free(field->name);
+        if ( NULL != field ) {
+            if ( NULL != field->name ) {
+                free(field->name);
+            }
+            if ( NULL != matvar->internal->fieldnames &&
+                 NULL != matvar->internal->fieldnames[field_index] ) {
+                field->name = strdup(matvar->internal->fieldnames[field_index]);
+            } else {
+                field->name = NULL;
+            }
         }
-        field->name = strdup(matvar->internal->fieldnames[field_index]);
     }
 
     return old_field;
@@ -646,7 +654,8 @@ Mat_VarSetStructFieldByName(matvar_t *matvar, const char *field_name, size_t ind
     matvar_t *old_field = NULL;
     size_t nelems = 1;
 
-    if ( matvar == NULL || matvar->class_type != MAT_C_STRUCT || matvar->data == NULL )
+    if ( matvar == NULL || matvar->class_type != MAT_C_STRUCT || matvar->data == NULL ||
+         matvar->internal == NULL || field_name == NULL )
         return NULL;
 
     err = Mat_MulDims(matvar, &nelems);
@@ -669,10 +678,12 @@ Mat_VarSetStructFieldByName(matvar_t *matvar, const char *field_name, size_t ind
         matvar_t **fields = (matvar_t **)matvar->data;
         old_field = fields[index * nfields + field_index];
         fields[index * nfields + field_index] = field;
-        if ( NULL != field->name ) {
-            free(field->name);
+        if ( NULL != field ) {
+            if ( NULL != field->name ) {
+                free(field->name);
+            }
+            field->name = strdup(matvar->internal->fieldnames[field_index]);
         }
-        field->name = strdup(matvar->internal->fieldnames[field_index]);
     }
 
     return old_field;

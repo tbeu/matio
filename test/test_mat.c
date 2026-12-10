@@ -3030,6 +3030,34 @@ test_struct_api_setfield(void)
     Mat_VarPrint(matvar, 1);
     Mat_VarFree(matvar);
 
+    dims[0] = 1;
+    dims[1] = 1;
+    matvar = Mat_VarCreateStruct2("c", 2, dims, fieldnames);
+    if ( matvar == NULL ) {
+        return 1;
+    }
+    fields[0] =
+        Mat_VarCreate(NULL, MAT_C_DOUBLE, MAT_T_DOUBLE, 2, dims, data1, MAT_F_DONT_COPY_DATA);
+    fields[1] =
+        Mat_VarCreate(NULL, MAT_C_DOUBLE, MAT_T_DOUBLE, 2, dims, data2, MAT_F_DONT_COPY_DATA);
+    Mat_VarSetStructFieldByName(matvar, "field1", 0, fields[0]);
+    Mat_VarSetStructFieldByIndex(matvar, 1, 0, fields[1]);
+
+    if ( Mat_VarSetStructFieldByName(matvar, NULL, 0, fields[0]) != NULL ) {
+        err = 1;
+    }
+    if ( Mat_VarSetStructFieldByName(matvar, "field1", 0, NULL) != fields[0] ||
+         Mat_VarGetStructFieldByName(matvar, "field1", 0) != NULL ) {
+        err = 1;
+    }
+    if ( Mat_VarSetStructFieldByIndex(matvar, 1, 0, NULL) != fields[1] ||
+         Mat_VarGetStructFieldByIndex(matvar, 1, 0) != NULL ) {
+        err = 1;
+    }
+    Mat_VarFree(fields[0]);
+    Mat_VarFree(fields[1]);
+    Mat_VarFree(matvar);
+
     return err;
 }
 
