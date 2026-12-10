@@ -151,3 +151,11 @@ AT_CHECK([$builddir/test_mat -v 5 -z -c uint8 write_complex_sparse],[0],[],[])
 AT_CHECK([cp $srcdir/results/readvar-write_complex_sparse-sparse_matrix-uint8.out expout
           $builddir/test_mat readvar test_write_sparse_complex.mat sparse_matrix],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Read sparse single arrays written by MATLAB])
+AT_KEYWORDS([single_sparse])
+AT_SKIP_IF([test $EXTENDED_SPARSE -ne 1])
+AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
+AT_CHECK([cp $srcdir/results/read-single_sparse.out expout
+         $builddir/../tools/matdump -d $srcdir/datasets/single_sparse_compressed_le.mat],[0],[expout],[])
+AT_CLEANUP
