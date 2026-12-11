@@ -330,7 +330,8 @@ Mat_VarRead4(mat_t *mat, matvar_t *matvar)
             }
 
             if ( matvar->isComplex ) {
-                mat_complex_split_t *complex_data = ComplexCalloc(matvar->nbytes);
+                mat_complex_split_t *complex_data =
+                    matvar->nbytes > 0 ? ComplexCalloc(matvar->nbytes) : NULL;
                 if ( NULL != complex_data ) {
                     err =
                         ReadDoubleData(mat, (double *)complex_data->Re, matvar->data_type, nelems);
@@ -542,7 +543,7 @@ Mat_VarRead4(mat_t *mat, matvar_t *matvar)
                    regardless of the type declared in the file. */
                 matvar->data_type = MAT_T_DOUBLE;
 #endif
-                if ( matvar->isComplex ) {
+                if ( matvar->isComplex && sparse->ndata > 0 ) {
                     mat_complex_split_t *complex_data;
                     err = Mul(&nBytes, sparse->ndata, Mat_SizeOf(matvar->data_type));
                     if ( err ) {
