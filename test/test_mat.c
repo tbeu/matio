@@ -1494,6 +1494,56 @@ test_write_empty_2d_numeric(enum matio_classes matvar_class, const char *output_
         err = 1;
     }
 
+    if ( !err && mat_file_ver == MAT_FT_MAT4 && matvar_class == MAT_C_DOUBLE ) {
+        const char *tmp_name = "test_write_empty_complex_mat4.mat";
+        mat_t *cmat = Mat_CreateVer(tmp_name, NULL, MAT_FT_MAT4);
+        if ( cmat != NULL ) {
+            matvar_t *cvar =
+                Mat_VarCreate("empty_c", MAT_C_DOUBLE, MAT_T_DOUBLE, 2, dims, NULL, MAT_F_COMPLEX);
+            mat_uint32_t jc[2] = {0, 0};
+            mat_sparse_t sparse = {0};
+            const size_t sdims[2] = {2, 1};
+            matvar_t *svar;
+
+            sparse.njc = 2;
+            sparse.jc = jc;
+            svar = Mat_VarCreate("empty_sp", MAT_C_SPARSE, MAT_T_DOUBLE, 2, sdims, &sparse,
+                                 MAT_F_COMPLEX | MAT_F_DONT_COPY_DATA);
+            if ( NULL == cvar || NULL == svar ) {
+                err = 1;
+            } else {
+                err |= Mat_VarWrite(cmat, cvar, MAT_COMPRESSION_NONE);
+                err |= Mat_VarWrite(cmat, svar, MAT_COMPRESSION_NONE);
+            }
+            Mat_VarFree(cvar);
+            Mat_VarFree(svar);
+            Mat_Close(cmat);
+
+            if ( !err ) {
+                cmat = Mat_Open(tmp_name, MAT_ACC_RDONLY);
+                if ( cmat != NULL ) {
+                    matvar_t *rc = Mat_VarRead(cmat, "empty_c");
+                    matvar_t *rs = Mat_VarRead(cmat, "empty_sp");
+                    if ( NULL == rc || !rc->isComplex || rc->rank != 2 || rc->dims[0] != 0 ||
+                         rc->dims[1] != 10 ) {
+                        err = 1;
+                    }
+                    if ( NULL == rs || !rs->isComplex || rs->class_type != MAT_C_SPARSE ) {
+                        err = 1;
+                    }
+                    Mat_VarFree(rc);
+                    Mat_VarFree(rs);
+                    Mat_Close(cmat);
+                } else {
+                    err = 1;
+                }
+            }
+            remove(tmp_name);
+        } else {
+            err = 1;
+        }
+    }
+
     return err;
 }
 
