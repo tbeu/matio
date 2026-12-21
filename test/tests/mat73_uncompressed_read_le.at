@@ -509,3 +509,12 @@ AT_CHECK([cp $srcdir/results/dump-v73_external_link.out expout
 AT_CHECK([cp $srcdir/results/dir-v73_external_link.out expout
          $builddir/test_mat directory $srcdir/datasets/test_v73_external_link.mat],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Read struct with field names of crafted size])
+AT_KEYWORDS([struct])
+AT_SKIP_IF([test $MAT73 -ne 1])
+AT_CHECK([cp $srcdir/results/dump-v73_fieldnames_addr4.out expout
+         $builddir/../tools/matdump -d $srcdir/datasets/test_v73_fieldnames_addr4.mat],[0],[expout],[])
+AT_CHECK([cp $srcdir/results/dump-v73_fieldnames_addr8.out expout
+         $builddir/../tools/matdump -d $srcdir/datasets/test_v73_fieldnames_addr8.mat],[0],[expout],[])
+AT_CLEANUP

@@ -97,6 +97,7 @@ static int Mat_H5TypeIsComplex(hid_t type_id);
 static int Mat_H5ReadScalarAttribute(hid_t attr_id, hid_t mem_type, void *value);
 static int Mat_H5ReadVarInfo(matvar_t *matvar, hid_t dset_id);
 static size_t *Mat_H5ReadDims(hid_t dset_id, hsize_t *nelems, int *rank);
+static int Mat_H5CheckAttributeStorage(hid_t attr_id, H5T_class_t type_class, hsize_t nelems);
 static int Mat_H5ReadFieldNames(matvar_t *matvar, hid_t dset_id, hsize_t *nfields);
 static int Mat_H5RejectExternalStorage(hid_t dset_id);
 static int Mat_H5ReadDatasetInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id);
@@ -828,14 +829,57 @@ Mat_H5ReadDims(hid_t dset_id, hsize_t *nelems, int *rank)
     return perm_dims;
 }
 
+/** @brief Check that an attribute stores all the data that H5Aread copies
+ *
+ * HDF5 keeps the data of an attribute with the datatype size from the file,
+ * but H5Aread copies object references and variable-length data with the size
+ * they take in the file, which depends on the size of addresses in the file.
+ * In a crafted file the stored data can be smaller than what is copied.
+ * H5Aget_type reports the size in memory and cannot tell.
+ *
+ * @ingroup mat_internal
+ * @param attr_id HDF5 attribute identifier
+ * @param type_class H5T_REFERENCE (object reference) or H5T_VLEN
+ * @param nelems Number of elements to read
+ * @retval 0 on success
+ */
+static int
+Mat_H5CheckAttributeStorage(hid_t attr_id, H5T_class_t type_class, hsize_t nelems)
+{
+    hid_t file_id, fcpl_id;
+    herr_t herr = -1;
+    size_t sizeof_addr = 0, elem_size;
+
+    file_id = H5Iget_file_id(attr_id);
+    if ( 0 > file_id )
+        return MATIO_E_GENERIC_READ_ERROR;
+    fcpl_id = H5Fget_create_plist(file_id);
+    H5Fclose(file_id);
+    if ( 0 <= fcpl_id ) {
+        herr = H5Pget_sizes(fcpl_id, &sizeof_addr, NULL);
+        H5Pclose(fcpl_id);
+    }
+    if ( 0 > herr || 0 == sizeof_addr )
+        return MATIO_E_GENERIC_READ_ERROR;
+
+    /* An object reference is an address, a variable-length element is the
+     * length (4 bytes) and a global heap ID (an address and a 4-byte index) */
+    elem_size = H5T_REFERENCE == type_class ? sizeof_addr : 4 + sizeof_addr + 4;
+    if ( H5Aget_storage_size(attr_id) / elem_size < nelems )
+        return MATIO_E_FILE_FORMAT_VIOLATION;
+
+    return MATIO_E_NO_ERROR;
+}
+
 static int
 Mat_H5ReadFieldNames(matvar_t *matvar, hid_t dset_id, hsize_t *nfields)
 {
     hsize_t i;
     hid_t attr_id, space_id, names_id = H5I_INVALID_HID;
     herr_t herr;
-    int err, ndims;
+    int err = MATIO_E_NO_ERROR, ndims;
 
+    *nfields = 0;
     attr_id = H5Aopen_by_name(dset_id, ".", "MATLAB_fields", H5P_DEFAULT, H5P_DEFAULT);
     if ( attr_id < 1 ) {
         H5Aclose(attr_id);
@@ -847,13 +891,22 @@ Mat_H5ReadFieldNames(matvar_t *matvar, hid_t dset_id, hsize_t *nfields)
         H5O_type_t obj_type;
         hid_t ref_type_id = H5Aget_type(attr_id);
         const size_t ref_size = H5Tget_size(ref_type_id);
-        if ( H5T_REFERENCE == H5Tget_class(ref_type_id) &&
-             ref_size == H5Tget_size(H5T_STD_REF_OBJ) &&
-             MATIO_E_NO_ERROR == Mat_H5ReadScalarAttribute(attr_id, H5T_STD_REF_OBJ, &ref) &&
-             H5Rget_obj_type2(dset_id, H5R_OBJECT, &ref, &obj_type) >= 0 &&
-             H5O_TYPE_DATASET == obj_type )
-            names_id = H5RDEREFERENCE(dset_id, H5R_OBJECT, &ref);
+        if ( H5T_REFERENCE == H5Tget_class(ref_type_id) ) {
+            if ( ref_size != H5Tget_size(H5T_STD_REF_OBJ) )
+                err = MATIO_E_FILE_FORMAT_VIOLATION;
+            else
+                err = Mat_H5CheckAttributeStorage(attr_id, H5T_REFERENCE, 1);
+            if ( MATIO_E_NO_ERROR == err &&
+                 MATIO_E_NO_ERROR == Mat_H5ReadScalarAttribute(attr_id, H5T_STD_REF_OBJ, &ref) &&
+                 H5Rget_obj_type2(dset_id, H5R_OBJECT, &ref, &obj_type) >= 0 &&
+                 H5O_TYPE_DATASET == obj_type )
+                names_id = H5RDEREFERENCE(dset_id, H5R_OBJECT, &ref);
+        }
         H5Tclose(ref_type_id);
+        if ( err ) {
+            H5Aclose(attr_id);
+            return err;
+        }
     }
     space_id = names_id >= 0 ? H5Dget_space(names_id) : H5Aget_space(attr_id);
     if ( space_id == H5I_INVALID_HID ) {
@@ -872,7 +925,6 @@ Mat_H5ReadFieldNames(matvar_t *matvar, hid_t dset_id, hsize_t *nfields)
         H5Aclose(attr_id);
         return MATIO_E_GENERIC_READ_ERROR;
     }
-    err = MATIO_E_NO_ERROR;
     if ( H5Sget_simple_extent_dims(space_id, nfields, NULL) < 0 ) {
         *nfields = 0;
     }
@@ -920,8 +972,9 @@ Mat_H5ReadFieldNames(matvar_t *matvar, hid_t dset_id, hsize_t *nfields)
             H5Aclose(attr_id);
             return MATIO_E_GENERIC_READ_ERROR;
         }
-        if ( names_id < 0 ? H5Aget_storage_size(attr_id) < (hsize_t)*nfields * H5Tget_size(type_id)
-                          : MATIO_E_NO_ERROR != Mat_H5RejectExternalStorage(names_id) ) {
+        if ( MATIO_E_NO_ERROR != (names_id < 0
+                                      ? Mat_H5CheckAttributeStorage(attr_id, H5T_VLEN, *nfields)
+                                      : Mat_H5RejectExternalStorage(names_id)) ) {
             H5Tclose(type_id);
             free(fieldnames_vl);
             H5Sclose(space_id);

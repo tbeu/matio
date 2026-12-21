@@ -124,6 +124,8 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(datasets_dir)/test_v73_fieldnames_reference.mat \
                  $(datasets_dir)/test_v73_external_link.mat \
                  $(datasets_dir)/test_v73_external_link_target.h5 \
+                 $(datasets_dir)/test_v73_fieldnames_addr4.mat \
+                 $(datasets_dir)/test_v73_fieldnames_addr8.mat \
                  $(datasets_dir)/issue321_v73_nofields.mat \
                  $(datasets_dir)/issue365.mat \
                  $(datasets_dir)/issue396.mat \
@@ -167,6 +169,8 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(results_dir)/dir-v73_external_link.out \
                  $(results_dir)/dump-issue321.out \
                  $(results_dir)/dump-v73_external_link.out \
+                 $(results_dir)/dump-v73_fieldnames_addr4.out \
+                 $(results_dir)/dump-v73_fieldnames_addr8.out \
                  $(results_dir)/dump-large_struct_compressed.out \
                  $(results_dir)/dump-large_struct_compressed_32.out \
                  $(results_dir)/dump-mat_copy-4.out \
