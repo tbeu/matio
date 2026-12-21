@@ -1227,8 +1227,8 @@ ParseSubsystem73(mat_t *mat)
 
     file_id = *(hid_t *)mat->fp;
 
-    /* The subsystem lives in /#subsystem# as a struct group */
-    if ( H5Lexists(file_id, "#subsystem#", H5P_DEFAULT) <= 0 )
+    /* The subsystem lives in /#subsystem# as a struct group (of this file) */
+    if ( 1 != Mat_H5CheckHardLink(file_id, "#subsystem#") )
         return NULL;
 
     H5E_BEGIN_TRY
@@ -1241,7 +1241,7 @@ ParseSubsystem73(mat_t *mat)
         return NULL;
 
     /* Open the "MCOS" dataset inside the struct group */
-    if ( H5Lexists(subsys_group_id, "MCOS", H5P_DEFAULT) <= 0 ) {
+    if ( 1 != Mat_H5CheckHardLink(subsys_group_id, "MCOS") ) {
         H5Gclose(subsys_group_id);
         return NULL;
     }

@@ -321,6 +321,7 @@ EXTERN void Mat_MCOS_Free(void *mcos);
 #endif
 #if defined(MAT73) && MAT73
 EXTERN matvar_t *Mat_VarReadFromH5Ref(mat_t *mat, hid_t container_id, hobj_ref_t ref);
+EXTERN int Mat_H5CheckHardLink(hid_t loc_id, const char *name);
 #endif
 
 #endif

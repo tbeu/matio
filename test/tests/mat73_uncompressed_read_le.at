@@ -500,3 +500,12 @@ AT_CHECK([cp $srcdir/results/read-v73_fieldnames_reference.out expout
          $builddir/test_mat readvar $srcdir/datasets/test_v73_fieldnames_reference.mat s],[0],[expout],[])
 AT_CHECK([$builddir/test_mat readdata $srcdir/datasets/test_v73_fieldnames_reference.mat s],[0],[],[])
 AT_CLEANUP
+
+AT_SETUP([Read variables with links to another file])
+AT_KEYWORDS([link])
+AT_SKIP_IF([test $MAT73 -ne 1])
+AT_CHECK([cp $srcdir/results/dump-v73_external_link.out expout
+         $builddir/../tools/matdump -d $srcdir/datasets/test_v73_external_link.mat],[0],[expout],[])
+AT_CHECK([cp $srcdir/results/dir-v73_external_link.out expout
+         $builddir/test_mat directory $srcdir/datasets/test_v73_external_link.mat],[0],[expout],[])
+AT_CLEANUP

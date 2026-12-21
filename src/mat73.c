@@ -977,6 +977,55 @@ Mat_H5ReadFieldNames(matvar_t *matvar, hid_t dset_id, hsize_t *nfields)
     return err;
 }
 
+/** @brief Check that a link leads to an object of the MAT file itself
+ *
+ * Soft links, external links and user-defined links can resolve to objects
+ * in other files, e.g., to an arbitrary local file or to a UNC path. Honoring
+ * them when parsing untrusted MAT 7.3 (HDF5) files is an arbitrary-file-read
+ * primitive, so only hard links are followed. The link name must be a single
+ * path component, optionally with a leading '/' for the root group, so that no
+ * other link is traversed on the way.
+ *
+ * @param loc_id HDF5 file or group identifier
+ * @param name Name of the link
+ * @retval 1 if the link is a hard link
+ * @retval 0 if there is no link of this name
+ * @retval -1 if it is any other link or if the name is not a single component
+ */
+int
+Mat_H5CheckHardLink(hid_t loc_id, const char *name)
+{
+    const char *base;
+    htri_t exists;
+    H5L_info_t link_info;
+
+    if ( NULL == name )
+        return -1;
+    base = '/' == name[0] ? name + 1 : name;
+    if ( '\0' == base[0] || NULL != strchr(base, '/') || 0 == strcmp(base, ".") )
+        return -1;
+    exists = H5Lexists(loc_id, name, H5P_DEFAULT);
+    if ( 0 == exists )
+        return 0;
+    if ( 0 > exists || 0 > H5Lget_info(loc_id, name, &link_info, H5P_DEFAULT) )
+        return -1;
+    if ( H5L_TYPE_HARD != link_info.type ) {
+        Mat_Critical("Soft, external or user-defined links are not permitted: %s", name);
+        return -1;
+    }
+    return 1;
+}
+
+/* The datasets of a sparse array are opened by name */
+static int
+Mat_H5CheckSparseLinks(hid_t dset_id)
+{
+    if ( 0 > Mat_H5CheckHardLink(dset_id, "ir") || 0 > Mat_H5CheckHardLink(dset_id, "jc") ||
+         0 > Mat_H5CheckHardLink(dset_id, "data") )
+        return MATIO_E_FILE_FORMAT_VIOLATION;
+    return MATIO_E_NO_ERROR;
+}
+
 /** @brief Reject datasets that rely on external storage or virtual datasets
  *
  * External-storage (H5Pset_external) and virtual (H5D_VIRTUAL) datasets
@@ -1212,6 +1261,11 @@ Mat_H5ReadGroupInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id)
 
         matvar->class_type = MAT_C_SPARSE;
 
+        err = Mat_H5CheckSparseLinks(dset_id);
+        if ( err ) {
+            goto done_group;
+        }
+
         sparse_dset_id = H5Dopen(dset_id, "jc", H5P_DEFAULT);
         if ( sparse_dset_id < 0 ) {
             err = MATIO_E_GENERIC_READ_ERROR;
@@ -1264,9 +1318,17 @@ Mat_H5ReadGroupInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id)
 
     /* Check if the structure defines its fields in MATLAB_fields */
     if ( H5Aexists_by_name(dset_id, ".", "MATLAB_fields", H5P_DEFAULT) ) {
+        hsize_t k;
         err = Mat_H5ReadFieldNames(matvar, dset_id, &nfields);
         if ( err ) {
             goto done_group;
+        }
+        /* The fields are resolved by name: follow only hard links */
+        for ( k = 0; k < nfields; k++ ) {
+            if ( 0 > Mat_H5CheckHardLink(dset_id, matvar->internal->fieldnames[k]) ) {
+                err = MATIO_E_FILE_FORMAT_VIOLATION;
+                goto done_group;
+            }
         }
     } else {
         herr_t herr;
@@ -1530,7 +1592,9 @@ Mat_H5ReadGroupInfoIterate(hid_t dset_id, const char *name, const H5L_info_t *in
     H5O_INFO_T object_info;
     struct ReadGroupInfoIterData *group_data;
 
-    /* FIXME: follow symlinks, datatypes? */
+    /* Follow only hard links: the others can resolve to objects in other files */
+    if ( info->type != H5L_TYPE_HARD )
+        return 0;
 
     object_info.type = H5O_TYPE_UNKNOWN;
     herr = H5OGET_INFO_BY_NAME(dset_id, name, &object_info, H5P_DEFAULT);
@@ -1901,6 +1965,10 @@ Mat_H5WriteAppendData(hid_t id, hid_t h5_type, int mrank, const char *name, cons
     if ( dim < 1 || dim > mrank )
         return MATIO_E_BAD_ARGUMENT;
 
+    /* Do not append to a dataset of another file */
+    if ( 0 > Mat_H5CheckHardLink(id, name) )
+        return MATIO_E_FILE_FORMAT_VIOLATION;
+
     dset_id = H5Dopen(id, name, H5P_DEFAULT);
     if ( dset_id < 0 ) {
         return MATIO_E_GENERIC_READ_ERROR;
@@ -2102,9 +2170,10 @@ Mat_VarWriteCell73(hid_t id, matvar_t *matvar, const char *name, hid_t *refs_id,
         err = Mat_VarWriteEmpty(id, matvar, name, ClassNames[matvar->class_type]);
     } else {
         if ( *refs_id < 0 ) {
-            if ( H5Lexists(id, "/#refs#", H5P_DEFAULT) ) {
+            const int refs_link = Mat_H5CheckHardLink(id, "/#refs#");
+            if ( 0 < refs_link ) {
                 *refs_id = H5Gopen(id, "/#refs#", H5P_DEFAULT);
-            } else {
+            } else if ( 0 == refs_link ) {
                 *refs_id = Mat_CreateRefsGroup(id);
             }
         }
@@ -2771,9 +2840,10 @@ Mat_VarWriteStruct73(hid_t id, matvar_t *matvar, const char *name, hid_t *refs_i
                     }
                 } else {
                     if ( *refs_id < 0 ) {
-                        if ( H5Lexists(id, "/#refs#", H5P_DEFAULT) ) {
+                        const int refs_link = Mat_H5CheckHardLink(id, "/#refs#");
+                        if ( 0 < refs_link ) {
                             *refs_id = H5Gopen(id, "/#refs#", H5P_DEFAULT);
-                        } else {
+                        } else if ( 0 == refs_link ) {
                             *refs_id = Mat_CreateRefsGroup(id);
                         }
                     }
@@ -2882,7 +2952,11 @@ Mat_VarWriteAppendStruct73(hid_t id, matvar_t *matvar, const char *name, hid_t *
     }
 
     if ( 0 != nelems && NULL != matvar->data ) {
-        if ( H5Lexists(id, name, H5P_DEFAULT) ) {
+        const int struct_link = Mat_H5CheckHardLink(id, name);
+        if ( 0 > struct_link ) {
+            /* Do not append to a structure of another file */
+            err = MATIO_E_FILE_FORMAT_VIOLATION;
+        } else if ( 0 < struct_link ) {
             hobj_ref_t **refs;
             hsize_t nfields = matvar->internal->num_fields;
             matvar_t **fields = (matvar_t **)matvar->data;
@@ -3457,6 +3531,13 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
 
             dset_id = matvar->internal->id;
             H5Iinc_ref(dset_id);
+
+            if ( Mat_H5CheckSparseLinks(dset_id) ) {
+                H5Gclose(dset_id);
+                free(sparse_data);
+                err = MATIO_E_FILE_FORMAT_VIOLATION;
+                goto done;
+            }
 
             if ( H5Lexists(dset_id, "ir", H5P_DEFAULT) ) {
                 size_t *dims;
@@ -4051,8 +4132,6 @@ Mat_VarReadNextInfoIterate(hid_t id, const char *name, const H5L_info_t *info, v
     H5O_INFO_T object_info;
     struct ReadNextIterData *iter_data;
 
-    /* FIXME: follow symlinks, datatypes? */
-
     iter_data = (struct ReadNextIterData *)op_data;
 
     /* Check that this is not one of the internal groups such as /#refs# */
@@ -4062,8 +4141,9 @@ Mat_VarReadNextInfoIterate(hid_t id, const char *name, const H5L_info_t *info, v
          0 == iter_data->pred(name, iter_data->pred_user_data) ) /* do we need to skip it? */
         return 0;
 
-    /* Do not follow external links to files outside the MAT file */
-    if ( info->type == H5L_TYPE_EXTERNAL )
+    /* Follow only hard links: external links, and soft links that can chain to
+     * external links, resolve to objects in other files */
+    if ( info->type != H5L_TYPE_HARD )
         return 0;
 
     object_info.type = H5O_TYPE_UNKNOWN;
@@ -4249,9 +4329,10 @@ Mat_CalcDirIterate(hid_t id, const char *name, const H5L_info_t *info, void *op_
     struct CalcDirIterData *iter_data = (struct CalcDirIterData *)op_data;
 
     (void)id;
-    (void)info;
 
-    if ( Mat_IsInternalGroup73(name) || iter_data->n >= iter_data->max )
+    /* Only hard links are read as variables, see Mat_VarReadNextInfoIterate */
+    if ( Mat_IsInternalGroup73(name) || info->type != H5L_TYPE_HARD ||
+         iter_data->n >= iter_data->max )
         return 0;
 
     iter_data->dir[iter_data->n] = strdup(name);
