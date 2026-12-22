@@ -476,3 +476,10 @@ AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
 AT_CHECK([cp $srcdir/results/read-packed_field_name.out expout
          $builddir/../tools/matdump -d $srcdir/datasets/packed_field_name_compressed_le.mat],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Read variables with short compressed stream])
+AT_KEYWORDS([corrupted])
+AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
+AT_CHECK([cp $srcdir/results/dump-short_stream_v7.out expout
+         $builddir/../tools/matdump -d $srcdir/datasets/test_short_stream_v7.mat],[0],[expout],[])
+AT_CLEANUP

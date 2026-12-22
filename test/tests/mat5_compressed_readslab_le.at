@@ -3403,3 +3403,10 @@ AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
 AT_CHECK([cp $srcdir/results/readslab-var38.out expout
          $builddir/test_mat readslab $srcdir/datasets/matio_test_cases_compressed_le.mat var47 -c uint8],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Read slab of variables with short compressed stream])
+AT_KEYWORDS([mat5_compressed_readslab readslab corrupted])
+AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
+AT_CHECK([cp $srcdir/results/dump-short_stream_v7_slab.out expout
+         $builddir/../tools/matdump -d $srcdir/datasets/test_short_stream_v7.mat x\(1:3:end,2:2:end\) x\(1:2:end\) y\(1:2:end,1:2:end,2:2:end\)],[0],[expout],[])
+AT_CLEANUP

@@ -603,3 +603,10 @@ AT_SKIP_IF([test $MAT73 -ne 1])
 AT_CHECK([cp $srcdir/results/readslab-var11.out expout
          $builddir/test_mat readslab $srcdir/datasets/matio_test_cases_uncompressed_hdf_le.mat var11 -c uint8],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Read slab of variables without allocated data])
+AT_KEYWORDS([mat73_readslab readslab unallocated])
+AT_SKIP_IF([test $MAT73 -ne 1])
+AT_CHECK([cp $srcdir/results/dump-v73_unallocated_data_slab.out expout
+         $builddir/../tools/matdump -d $srcdir/datasets/test_v73_unallocated_data.mat x\(1:3:end,2:2:end\) y\(1:7:end\) z\(1:3:end,1:2:end\)],[0],[expout],[])
+AT_CLEANUP

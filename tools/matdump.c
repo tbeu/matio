@@ -1360,7 +1360,7 @@ read_selected_data(mat_t *mat, matvar_t **_matvar, char *index_str)
                     fprintf(stderr, "Couldn't allocate memory for the data");
                     err = 1;
                 } else if ( rank == 1 ) {
-                    Mat_VarReadDataLinear(mat, matvar, matvar->data, *start, *stride, *edge);
+                    err = Mat_VarReadDataLinear(mat, matvar, matvar->data, *start, *stride, *edge);
                     if ( matvar->rank == 2 && matvar->dims[0] == 1 ) {
                         matvar->dims[1] = *edge;
                     } else if ( matvar->rank == 2 && matvar->dims[1] == 1 ) {
@@ -1382,6 +1382,17 @@ read_selected_data(mat_t *mat, matvar_t **_matvar, char *index_str)
                     err = Mat_VarReadData(mat, matvar, matvar->data, start, stride, edge);
                     for ( i = 0; i < rank; i++ )
                         matvar->dims[i] = (size_t)edge[i];
+                }
+                if ( err && matvar->data != NULL ) {
+                    /* Do not print data that has not been read */
+                    if ( matvar->isComplex ) {
+                        mat_complex_split_t *z = (mat_complex_split_t *)matvar->data;
+                        free(z->Re);
+                        free(z->Im);
+                    }
+                    free(matvar->data);
+                    matvar->data = NULL;
+                    matvar->nbytes = 0;
                 }
             }
             free(start);

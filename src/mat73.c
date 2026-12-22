@@ -1777,6 +1777,12 @@ Mat_H5ValidateDatatype(hid_t type_id)
     }
 }
 
+/* Read the selected data of a dataset.
+ *
+ * H5Dread also succeeds if it leaves (parts of) data untouched, i.e., if the
+ * dataset has neither storage nor a fill value or if its compound datatype lacks
+ * the real or imaginary part. Hence, data must be initialized by the caller.
+ */
 static int
 Mat_H5ReadData(hid_t dset_id, hid_t h5_type, hid_t mem_space, hid_t dset_space, int isComplex,
                void *data)
@@ -1827,6 +1833,24 @@ Mat_H5ReadData(hid_t dset_id, hid_t h5_type, hid_t mem_space, hid_t dset_space, 
     }
 
     return MATIO_E_NO_ERROR;
+}
+
+/* Set the elements of data that are selected by mem_space to zero */
+static int
+Mat_H5ZeroData(hid_t h5_type, hid_t mem_space, int isComplex, void *data)
+{
+    herr_t herr;
+
+    if ( !isComplex ) {
+        herr = H5Dfill(NULL, h5_type, data, h5_type, mem_space);
+    } else {
+        mat_complex_split_t *complex_data = (mat_complex_split_t *)data;
+        herr = H5Dfill(NULL, h5_type, complex_data->Re, h5_type, mem_space);
+        if ( herr >= 0 )
+            herr = H5Dfill(NULL, h5_type, complex_data->Im, h5_type, mem_space);
+    }
+
+    return herr < 0 ? MATIO_E_GENERIC_READ_ERROR : MATIO_E_NO_ERROR;
 }
 
 /* Close the HDF5 object of a nested variable once its info or data is read, so
@@ -1926,7 +1950,7 @@ Mat_H5ReadNextReferenceData(matvar_t *matvar, mat_t *mat)
             }
 
             if ( !matvar->isComplex ) {
-                matvar->data = malloc(matvar->nbytes);
+                matvar->data = calloc(matvar->nbytes, 1);
             } else {
                 matvar->data = ComplexCalloc(matvar->nbytes);
             }
@@ -3461,7 +3485,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
             H5Iinc_ref(dset_id);
 
             if ( !matvar->isComplex ) {
-                matvar->data = malloc(matvar->nbytes);
+                matvar->data = calloc(matvar->nbytes, 1);
             } else {
                 matvar->data = ComplexCalloc(matvar->nbytes);
             }
@@ -3507,7 +3531,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
                     H5Dclose(dset_id);
                     break;
                 }
-                matvar->data = malloc(matvar->nbytes);
+                matvar->data = calloc(matvar->nbytes, 1);
                 if ( NULL != matvar->data ) {
                     hid_t mem_space_id = Mat_dims_to_space(matvar->rank, matvar->dims);
                     herr_t herr = H5Dread(dset_id, DataType2H5T(matvar->data_type), mem_space_id,
@@ -3638,7 +3662,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
                         Mat_Critical("Integer multiplication overflow");
                         goto done;
                     }
-                    sparse_data->ir = (mat_uint32_t *)malloc(nbytes);
+                    sparse_data->ir = (mat_uint32_t *)calloc(nbytes, 1);
                     if ( sparse_data->ir != NULL ) {
                         hid_t mem_space_id = H5Screate_simple(1, &nelems, NULL);
                         herr_t herr = H5Dread(sparse_dset_id, H5T_NATIVE_UINT, mem_space_id,
@@ -3711,7 +3735,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
                         Mat_Critical("Integer multiplication overflow");
                         goto done;
                     }
-                    sparse_data->jc = (mat_uint32_t *)malloc(nbytes);
+                    sparse_data->jc = (mat_uint32_t *)calloc(nbytes, 1);
                     if ( sparse_data->jc != NULL ) {
                         hid_t mem_space_id = H5Screate_simple(1, &nelems, NULL);
                         herr_t herr = H5Dread(sparse_dset_id, H5T_NATIVE_UINT, mem_space_id,
@@ -3778,7 +3802,7 @@ Mat_VarRead73(mat_t *mat, matvar_t *matvar)
                     matvar->data_size = sizeof(mat_sparse_t);
                     matvar->nbytes = matvar->data_size;
                     if ( !matvar->isComplex ) {
-                        sparse_data->data = malloc(ndata_bytes);
+                        sparse_data->data = calloc(ndata_bytes, 1);
                     } else {
                         sparse_data->data = ComplexCalloc(ndata_bytes);
                     }
@@ -3958,8 +3982,11 @@ Mat_VarReadData73(mat_t *mat, matvar_t *matvar, void *data, const int *start, co
             dset_space = H5Dget_space(dset_id);
             H5Sselect_hyperslab(dset_space, H5S_SELECT_SET, dset_start, dset_stride, dset_edge,
                                 NULL);
-            err = Mat_H5ReadData(dset_id, ClassType2H5T(matvar->class_type), mem_space, dset_space,
-                                 matvar->isComplex, data);
+            err = Mat_H5ZeroData(ClassType2H5T(matvar->class_type), mem_space, matvar->isComplex,
+                                 data);
+            if ( !err )
+                err = Mat_H5ReadData(dset_id, ClassType2H5T(matvar->class_type), mem_space,
+                                     dset_space, matvar->isComplex, data);
             H5Sclose(dset_space);
             H5Dclose(dset_id);
             break;
@@ -4067,8 +4094,11 @@ Mat_VarReadDataLinear73(mat_t *mat, matvar_t *matvar, void *data, int start, int
             dset_space = H5Dget_space(dset_id);
             H5Sselect_elements(dset_space, H5S_SELECT_SET, (size_t)dset_edge, points);
             free(points);
-            err = Mat_H5ReadData(dset_id, ClassType2H5T(matvar->class_type), mem_space, dset_space,
-                                 matvar->isComplex, data);
+            err = Mat_H5ZeroData(ClassType2H5T(matvar->class_type), mem_space, matvar->isComplex,
+                                 data);
+            if ( !err )
+                err = Mat_H5ReadData(dset_id, ClassType2H5T(matvar->class_type), mem_space,
+                                     dset_space, matvar->isComplex, data);
             H5Sclose(dset_space);
             H5Dclose(dset_id);
             break;

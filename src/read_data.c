@@ -572,13 +572,13 @@ CheckSlabOverflow(int rank, const size_t *dims, const int *start, const int *str
  * @param start Index to start reading data in each dimension
  * @param stride Read every @c stride elements in each dimension
  * @param edge Number of elements to read in each dimension
- * @retval Number of bytes read from the file, or -1 on error
+ * @retval 0 on success
  */
 int
 ReadDataSlabN(mat_t *mat, void *data, enum matio_classes class_type, enum matio_types data_type,
               int rank, const size_t *dims, const int *start, const int *stride, const int *edge)
 {
-    int err;
+    int err = MATIO_E_NO_ERROR;
     int i, j;
     size_t N, I = 0;
     size_t inc[10] =
@@ -730,7 +730,10 @@ ReadDataSlabN(mat_t *mat, void *data, enum matio_classes class_type, enum matio_
                     InflateSkipData(mat, &z_copy, data_type, start[0]);                         \
                     I += start[0];                                                              \
                 }                                                                               \
-                ReadDataFunc(mat, &z_copy, ptr + i, data_type, edge[0]);                        \
+                err = ReadDataFunc(mat, &z_copy, ptr + i, data_type, edge[0]);                  \
+                if ( err ) {                                                                    \
+                    break;                                                                      \
+                }                                                                               \
                 InflateSkipData(mat, &z_copy, data_type, dims[0] - start[0] - edge[0]);         \
                 I += dims[0] - start[0];                                                        \
                 READ_COMPRESSED_DATA_SLABN_RANK_LOOP;                                           \
@@ -742,11 +745,20 @@ ReadDataSlabN(mat_t *mat, void *data, enum matio_classes class_type, enum matio_
                     I += start[0];                                                              \
                 }                                                                               \
                 for ( j = 0; j < edge[0] - 1; j++ ) {                                           \
-                    ReadDataFunc(mat, &z_copy, ptr + i + j, data_type, 1);                      \
+                    err = ReadDataFunc(mat, &z_copy, ptr + i + j, data_type, 1);                \
+                    if ( err ) {                                                                \
+                        break;                                                                  \
+                    }                                                                           \
                     InflateSkipData(mat, &z_copy, data_type, (stride[0] - 1));                  \
                     I += stride[0];                                                             \
                 }                                                                               \
-                ReadDataFunc(mat, &z_copy, ptr + i + j, data_type, 1);                          \
+                if ( err ) {                                                                    \
+                    break;                                                                      \
+                }                                                                               \
+                err = ReadDataFunc(mat, &z_copy, ptr + i + j, data_type, 1);                    \
+                if ( err ) {                                                                    \
+                    break;                                                                      \
+                }                                                                               \
                 I += dims[0] - (ptrdiff_t)(edge[0] - 1) * stride[0] - start[0];                 \
                 InflateSkipData(mat, &z_copy, data_type,                                        \
                                 dims[0] - (ptrdiff_t)(edge[0] - 1) * stride[0] - start[0] - 1); \
@@ -768,14 +780,14 @@ ReadDataSlabN(mat_t *mat, void *data, enum matio_classes class_type, enum matio_
  * @param start Index to start reading data in each dimension
  * @param stride Read every @c stride elements in each dimension
  * @param edge Number of elements to read in each dimension
- * @retval Number of bytes read from the file, or -1 on error
+ * @retval 0 on success
  */
 int
 ReadCompressedDataSlabN(mat_t *mat, z_streamp z, void *data, enum matio_classes class_type,
                         enum matio_types data_type, int rank, const size_t *dims, const int *start,
                         const int *stride, const int *edge)
 {
-    int nBytes = 0, i, j, err;
+    int i, j, err;
     size_t N, I = 0;
     size_t inc[10] =
         {
@@ -793,29 +805,29 @@ ReadCompressedDataSlabN(mat_t *mat, z_streamp z, void *data, enum matio_classes 
 
     if ( (mat == NULL) || (data == NULL) || (mat->fp == NULL) || (start == NULL) ||
          (stride == NULL) || (edge == NULL) ) {
-        return -1;
+        return MATIO_E_BAD_ARGUMENT;
     } else if ( rank > 10 ) {
-        return -1;
+        return MATIO_E_BAD_ARGUMENT;
     }
 
     if ( CheckEdgeOverflow(rank, edge, 1) ) {
-        return -1;
+        return MATIO_E_BAD_ARGUMENT;
     }
 
     if ( CheckSlabOverflow(rank, dims, start, stride) ) {
-        return -1;
+        return MATIO_E_BAD_ARGUMENT;
     }
 
     for ( i = 0; i < rank; i++ ) {
         if ( dims[i] == 0 ) {
-            return -1;
+            return MATIO_E_BAD_ARGUMENT;
         }
     }
 
     err = inflateCopy(&z_copy, z);
     if ( err != Z_OK ) {
         Mat_Critical("inflateCopy returned error %s", zError(err));
-        return -1;
+        return MATIO_E_FILE_FORMAT_VIOLATION;
     }
     switch ( class_type ) {
         case MAT_C_DOUBLE: {
@@ -873,10 +885,11 @@ ReadCompressedDataSlabN(mat_t *mat, z_streamp z, void *data, enum matio_classes 
             break;
         }
         default:
-            nBytes = 0;
+            err = MATIO_E_FILE_FORMAT_VIOLATION;
+            break;
     }
     inflateEnd(&z_copy);
-    return nBytes;
+    return err;
 }
 
 #undef READ_COMPRESSED_DATA_SLABN
@@ -915,7 +928,7 @@ int
 ReadDataSlab1(mat_t *mat, void *data, enum matio_classes class_type, enum matio_types data_type,
               int start, int stride, int edge)
 {
-    int err, i;
+    int err = MATIO_E_NO_ERROR, i;
     size_t data_size;
 
     if ( start < 0 || stride < 0 || edge < 0 ) {
@@ -1049,7 +1062,7 @@ int
 ReadDataSlab2(mat_t *mat, void *data, enum matio_classes class_type, enum matio_types data_type,
               const size_t *dims, const int *start, const int *stride, const int *edge)
 {
-    int err;
+    int err = MATIO_E_NO_ERROR;
     int data_size, i, j;
     mat_off_t pos, row_stride, col_stride, pos2;
 
@@ -1137,16 +1150,19 @@ ReadDataSlab2(mat_t *mat, void *data, enum matio_classes class_type, enum matio_
 #undef READ_DATA_SLAB2
 
 #if HAVE_ZLIB
-#define READ_COMPRESSED_DATA_SLAB1(ReadDataFunc)                             \
-    do {                                                                     \
-        if ( !stride ) {                                                     \
-            nBytes += ReadDataFunc(mat, &z_copy, ptr, data_type, edge);      \
-        } else {                                                             \
-            for ( i = 0; i < edge; i++ ) {                                   \
-                nBytes += ReadDataFunc(mat, &z_copy, ptr + i, data_type, 1); \
-                InflateSkipData(mat, &z_copy, data_type, stride);            \
-            }                                                                \
-        }                                                                    \
+#define READ_COMPRESSED_DATA_SLAB1(ReadDataFunc)                         \
+    do {                                                                 \
+        if ( !stride ) {                                                 \
+            err = ReadDataFunc(mat, &z_copy, ptr, data_type, edge);      \
+        } else {                                                         \
+            for ( i = 0; i < edge; i++ ) {                               \
+                err = ReadDataFunc(mat, &z_copy, ptr + i, data_type, 1); \
+                if ( err ) {                                             \
+                    break;                                               \
+                }                                                        \
+                InflateSkipData(mat, &z_copy, data_type, stride);        \
+            }                                                            \
+        }                                                                \
     } while ( 0 )
 
 /** @brief Reads data of type @c data_type by user-defined dimensions for 1-D
@@ -1161,28 +1177,28 @@ ReadDataSlab2(mat_t *mat, void *data, enum matio_classes class_type, enum matio_
  * @param start Index to start reading data in each dimension
  * @param stride Read every @c stride elements in each dimension
  * @param edge Number of elements to read in each dimension
- * @retval Number of bytes read from the file, or -1 on error
+ * @retval 0 on success
  */
 int
 ReadCompressedDataSlab1(mat_t *mat, z_streamp z, void *data, enum matio_classes class_type,
                         enum matio_types data_type, int start, int stride, int edge)
 {
-    int nBytes = 0, i, err;
+    int i, err;
     z_stream z_copy = {
         0,
     };
 
     if ( (mat == NULL) || (data == NULL) || (mat->fp == NULL) )
-        return 0;
+        return MATIO_E_BAD_ARGUMENT;
 
     if ( start < 0 || stride < 0 || edge < 0 )
-        return -1;
+        return MATIO_E_BAD_ARGUMENT;
 
     stride--;
     err = inflateCopy(&z_copy, z);
     if ( err != Z_OK ) {
         Mat_Critical("inflateCopy returned error %s", zError(err));
-        return -1;
+        return MATIO_E_FILE_FORMAT_VIOLATION;
     }
     InflateSkipData(mat, &z_copy, data_type, start);
     switch ( class_type ) {
@@ -1241,10 +1257,11 @@ ReadCompressedDataSlab1(mat_t *mat, z_streamp z, void *data, enum matio_classes 
             break;
         }
         default:
+            err = MATIO_E_FILE_FORMAT_VIOLATION;
             break;
     }
     inflateEnd(&z_copy);
-    return nBytes;
+    return err;
 }
 
 #undef READ_COMPRESSED_DATA_SLAB1
@@ -1259,11 +1276,14 @@ ReadCompressedDataSlab1(mat_t *mat, z_streamp z, void *data, enum matio_classes 
         /* is not 0, we are reading whole columns, so get rid of inner loop */                    \
         /* to speed up the code */                                                                \
         if ( (stride[0] == 1 && (size_t)edge[0] == dims[0]) && (stride[1] == 1) ) {               \
-            ReadDataFunc(mat, &z_copy, ptr, data_type, (ptrdiff_t)edge[0] * edge[1]);             \
+            err = ReadDataFunc(mat, &z_copy, ptr, data_type, (ptrdiff_t)edge[0] * edge[1]);       \
         } else if ( stride[0] == 1 ) {                                                            \
             for ( i = 0; i < edge[1]; i++ ) {                                                     \
                 InflateSkipData(mat, &z_copy, data_type, start[0]);                               \
-                ReadDataFunc(mat, &z_copy, ptr, data_type, edge[0]);                              \
+                err = ReadDataFunc(mat, &z_copy, ptr, data_type, edge[0]);                        \
+                if ( err ) {                                                                      \
+                    break;                                                                        \
+                }                                                                                 \
                 ptr += edge[0];                                                                   \
                 pos = dims[0] - (ptrdiff_t)(edge[0] - 1) * stride[0] - 1 - start[0] + col_stride; \
                 InflateSkipData(mat, &z_copy, data_type, pos);                                    \
@@ -1272,10 +1292,19 @@ ReadCompressedDataSlab1(mat_t *mat, z_streamp z, void *data, enum matio_classes 
             for ( i = 0; i < edge[1]; i++ ) {                                                     \
                 InflateSkipData(mat, &z_copy, data_type, start[0]);                               \
                 for ( j = 0; j < edge[0] - 1; j++ ) {                                             \
-                    ReadDataFunc(mat, &z_copy, ptr++, data_type, 1);                              \
+                    err = ReadDataFunc(mat, &z_copy, ptr++, data_type, 1);                        \
+                    if ( err ) {                                                                  \
+                        break;                                                                    \
+                    }                                                                             \
                     InflateSkipData(mat, &z_copy, data_type, row_stride);                         \
                 }                                                                                 \
-                ReadDataFunc(mat, &z_copy, ptr++, data_type, 1);                                  \
+                if ( err ) {                                                                      \
+                    break;                                                                        \
+                }                                                                                 \
+                err = ReadDataFunc(mat, &z_copy, ptr++, data_type, 1);                            \
+                if ( err ) {                                                                      \
+                    break;                                                                        \
+                }                                                                                 \
                 pos = dims[0] - (ptrdiff_t)(edge[0] - 1) * stride[0] - 1 - start[0] + col_stride; \
                 InflateSkipData(mat, &z_copy, data_type, pos);                                    \
             }                                                                                     \
@@ -1295,14 +1324,14 @@ ReadCompressedDataSlab1(mat_t *mat, z_streamp z, void *data, enum matio_classes 
  * @param start Index to start reading data in each dimension
  * @param stride Read every @c stride elements in each dimension
  * @param edge Number of elements to read in each dimension
- * @retval Number of bytes read from the file, or -1 on error
+ * @retval 0 on success
  */
 int
 ReadCompressedDataSlab2(mat_t *mat, z_streamp z, void *data, enum matio_classes class_type,
                         enum matio_types data_type, const size_t *dims, const int *start,
                         const int *stride, const int *edge)
 {
-    int nBytes = 0, i, j, err;
+    int i, j, err;
     int pos, row_stride, col_stride;
     z_stream z_copy = {
         0,
@@ -1310,25 +1339,25 @@ ReadCompressedDataSlab2(mat_t *mat, z_streamp z, void *data, enum matio_classes 
 
     if ( (mat == NULL) || (data == NULL) || (mat->fp == NULL) || (start == NULL) ||
          (stride == NULL) || (edge == NULL) ) {
-        return 0;
+        return MATIO_E_BAD_ARGUMENT;
     }
 
     if ( CheckEdgeOverflow(2, edge, 1) ) {
-        return -1;
+        return MATIO_E_BAD_ARGUMENT;
     }
 
     if ( CheckSlabOverflow(2, dims, start, stride) ) {
-        return -1;
+        return MATIO_E_BAD_ARGUMENT;
     }
 
     if ( dims[0] == 0 || dims[1] == 0 ) {
-        return -1;
+        return MATIO_E_BAD_ARGUMENT;
     }
 
     err = inflateCopy(&z_copy, z);
     if ( err != Z_OK ) {
         Mat_Critical("inflateCopy returned error %s", zError(err));
-        return -1;
+        return MATIO_E_FILE_FORMAT_VIOLATION;
     }
     switch ( class_type ) {
         case MAT_C_DOUBLE: {
@@ -1386,10 +1415,11 @@ ReadCompressedDataSlab2(mat_t *mat, z_streamp z, void *data, enum matio_classes 
             break;
         }
         default:
-            nBytes = 0;
+            err = MATIO_E_FILE_FORMAT_VIOLATION;
+            break;
     }
     inflateEnd(&z_copy);
-    return nBytes;
+    return err;
 }
 
 #undef READ_COMPRESSED_DATA_SLAB2

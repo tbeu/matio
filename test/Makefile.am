@@ -104,6 +104,7 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(datasets_dir)/test_scattered_interpolant_v6.mat \
                  $(datasets_dir)/test_scattered_interpolant_v7.mat \
                  $(datasets_dir)/test_scattered_interpolant_v7.3.mat \
+                 $(datasets_dir)/test_short_stream_v7.mat \
                  $(datasets_dir)/test_string_v7.mat \
                  $(datasets_dir)/test_string_v73.mat \
                  $(datasets_dir)/test_strings_v7.mat \
@@ -126,6 +127,7 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(datasets_dir)/test_v73_external_link_target.h5 \
                  $(datasets_dir)/test_v73_fieldnames_addr4.mat \
                  $(datasets_dir)/test_v73_fieldnames_addr8.mat \
+                 $(datasets_dir)/test_v73_unallocated_data.mat \
                  $(datasets_dir)/issue321_v73_nofields.mat \
                  $(datasets_dir)/issue365.mat \
                  $(datasets_dir)/issue396.mat \
@@ -168,9 +170,13 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(results_dir)/dir-73_be.out \
                  $(results_dir)/dir-v73_external_link.out \
                  $(results_dir)/dump-issue321.out \
+                 $(results_dir)/dump-short_stream_v7.out \
+                 $(results_dir)/dump-short_stream_v7_slab.out \
                  $(results_dir)/dump-v73_external_link.out \
                  $(results_dir)/dump-v73_fieldnames_addr4.out \
                  $(results_dir)/dump-v73_fieldnames_addr8.out \
+                 $(results_dir)/dump-v73_unallocated_data.out \
+                 $(results_dir)/dump-v73_unallocated_data_slab.out \
                  $(results_dir)/dump-large_struct_compressed.out \
                  $(results_dir)/dump-large_struct_compressed_32.out \
                  $(results_dir)/dump-mat_copy-4.out \

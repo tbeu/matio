@@ -820,9 +820,9 @@ Mat_VarReadData4(mat_t *mat, const matvar_t *matvar, void *data, const int *star
 
     if ( matvar->rank == 2 ) {
         if ( (size_t)stride[0] * (edge[0] - 1) + start[0] + 1 > matvar->dims[0] )
-            err = MATIO_E_BAD_ARGUMENT;
-        else if ( (size_t)stride[1] * (edge[1] - 1) + start[1] + 1 > matvar->dims[1] )
-            err = MATIO_E_BAD_ARGUMENT;
+            return MATIO_E_BAD_ARGUMENT;
+        if ( (size_t)stride[1] * (edge[1] - 1) + start[1] + 1 > matvar->dims[1] )
+            return MATIO_E_BAD_ARGUMENT;
         if ( matvar->isComplex ) {
             mat_complex_split_t *cdata = (mat_complex_split_t *)data;
             size_t nbytes = Mat_SizeOf(matvar->data_type);
@@ -832,14 +832,17 @@ Mat_VarReadData4(mat_t *mat, const matvar_t *matvar, void *data, const int *star
                 return err;
             }
 
-            ReadDataSlab2(mat, cdata->Re, matvar->class_type, matvar->data_type, matvar->dims,
-                          start, stride, edge);
+            err = ReadDataSlab2(mat, cdata->Re, matvar->class_type, matvar->data_type, matvar->dims,
+                                start, stride, edge);
+            if ( err ) {
+                return err;
+            }
             (void)MatSeek(mat, matvar->internal->datapos + nbytes, SEEK_SET);
-            ReadDataSlab2(mat, cdata->Im, matvar->class_type, matvar->data_type, matvar->dims,
-                          start, stride, edge);
+            err = ReadDataSlab2(mat, cdata->Im, matvar->class_type, matvar->data_type, matvar->dims,
+                                start, stride, edge);
         } else {
-            ReadDataSlab2(mat, data, matvar->class_type, matvar->data_type, matvar->dims, start,
-                          stride, edge);
+            err = ReadDataSlab2(mat, data, matvar->class_type, matvar->data_type, matvar->dims,
+                                start, stride, edge);
         }
     } else if ( matvar->isComplex ) {
         mat_complex_split_t *cdata = (mat_complex_split_t *)data;
@@ -850,14 +853,17 @@ Mat_VarReadData4(mat_t *mat, const matvar_t *matvar, void *data, const int *star
             return err;
         }
 
-        ReadDataSlabN(mat, cdata->Re, matvar->class_type, matvar->data_type, matvar->rank,
-                      matvar->dims, start, stride, edge);
+        err = ReadDataSlabN(mat, cdata->Re, matvar->class_type, matvar->data_type, matvar->rank,
+                            matvar->dims, start, stride, edge);
+        if ( err ) {
+            return err;
+        }
         (void)MatSeek(mat, matvar->internal->datapos + nbytes, SEEK_SET);
-        ReadDataSlabN(mat, cdata->Im, matvar->class_type, matvar->data_type, matvar->rank,
-                      matvar->dims, start, stride, edge);
+        err = ReadDataSlabN(mat, cdata->Im, matvar->class_type, matvar->data_type, matvar->rank,
+                            matvar->dims, start, stride, edge);
     } else {
-        ReadDataSlabN(mat, data, matvar->class_type, matvar->data_type, matvar->rank, matvar->dims,
-                      start, stride, edge);
+        err = ReadDataSlabN(mat, data, matvar->class_type, matvar->data_type, matvar->rank,
+                            matvar->dims, start, stride, edge);
     }
 
     return err;
@@ -903,13 +909,16 @@ Mat_VarReadDataLinear4(mat_t *mat, matvar_t *matvar, void *data, int start, int 
             return err;
         }
 
-        ReadDataSlab1(mat, complex_data->Re, matvar->class_type, matvar->data_type, start, stride,
-                      edge);
+        err = ReadDataSlab1(mat, complex_data->Re, matvar->class_type, matvar->data_type, start,
+                            stride, edge);
+        if ( err ) {
+            return err;
+        }
         (void)MatSeek(mat, matvar->internal->datapos + nelems, SEEK_SET);
-        ReadDataSlab1(mat, complex_data->Im, matvar->class_type, matvar->data_type, start, stride,
-                      edge);
+        err = ReadDataSlab1(mat, complex_data->Im, matvar->class_type, matvar->data_type, start,
+                            stride, edge);
     } else {
-        ReadDataSlab1(mat, data, matvar->class_type, matvar->data_type, start, stride, edge);
+        err = ReadDataSlab1(mat, data, matvar->class_type, matvar->data_type, start, stride, edge);
     }
 
     return err;

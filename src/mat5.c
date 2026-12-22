@@ -518,10 +518,9 @@ ReadSparse(mat_t *mat, const matvar_t *matvar, mat_uint32_t *n, mat_uint32_t **v
 
     if ( matvar->compression == MAT_COMPRESSION_ZLIB ) {
 #if HAVE_ZLIB
-        size_t readBytes;
         mat_uint32_t tag[2] = {0, 0};
         matvar->internal->z->avail_in = 0;
-        err = Inflate(mat, matvar->internal->z, tag, 4, &readBytes);
+        err = Inflate(mat, matvar->internal->z, tag, 4, NULL);
         if ( err ) {
             return err;
         }
@@ -534,6 +533,9 @@ ReadSparse(mat_t *mat, const matvar_t *matvar, mat_uint32_t *n, mat_uint32_t **v
         } else {
             data_in_tag = 0;
             err = ReadCompressedUInt32Data(mat, matvar->internal->z, &N, MAT_T_UINT32, 1);
+            if ( err ) {
+                return err;
+            }
         }
 #endif
     } else {
@@ -3960,6 +3962,13 @@ Mat_VarRead5(mat_t *mat, matvar_t *matvar)
                 } else {
                     data_in_tag = 0;
                     err = ReadCompressedUInt32Data(mat, matvar->internal->z, &N, MAT_T_UINT32, 1);
+                    if ( err ) {
+                        free(sparse->jc);
+                        free(sparse->ir);
+                        free(matvar->data);
+                        matvar->data = NULL;
+                        break;
+                    }
                 }
 #endif
             } else {
@@ -5230,8 +5239,11 @@ Mat_VarReadData5(mat_t *mat, matvar_t *matvar, void *data, const int *start, con
             if ( matvar->isComplex ) {
                 mat_complex_split_t *complex_data = (mat_complex_split_t *)data;
 
-                ReadDataSlab2(mat, complex_data->Re, matvar->class_type, matvar->data_type,
-                              matvar->dims, start, stride, edge);
+                err = ReadDataSlab2(mat, complex_data->Re, matvar->class_type, matvar->data_type,
+                                    matvar->dims, start, stride, edge);
+                if ( err ) {
+                    return err;
+                }
                 (void)MatSeek(mat, matvar->internal->datapos + real_bytes, SEEK_SET);
                 err = Read(tag, 4, 2, mat, NULL);
                 if ( err ) {
@@ -5245,11 +5257,11 @@ Mat_VarReadData5(mat_t *mat, matvar_t *matvar, void *data, const int *start, con
                 if ( tag[0] & 0xffff0000 ) { /* Data is packed in the tag */
                     (void)MatSeek(mat, -4, SEEK_CUR);
                 }
-                ReadDataSlab2(mat, complex_data->Im, matvar->class_type, matvar->data_type,
-                              matvar->dims, start, stride, edge);
+                err = ReadDataSlab2(mat, complex_data->Im, matvar->class_type, matvar->data_type,
+                                    matvar->dims, start, stride, edge);
             } else {
-                ReadDataSlab2(mat, data, matvar->class_type, matvar->data_type, matvar->dims, start,
-                              stride, edge);
+                err = ReadDataSlab2(mat, data, matvar->class_type, matvar->data_type, matvar->dims,
+                                    start, stride, edge);
             }
         }
 #if HAVE_ZLIB
@@ -5257,8 +5269,12 @@ Mat_VarReadData5(mat_t *mat, matvar_t *matvar, void *data, const int *start, con
             if ( matvar->isComplex ) {
                 mat_complex_split_t *complex_data = (mat_complex_split_t *)data;
 
-                ReadCompressedDataSlab2(mat, &z, complex_data->Re, matvar->class_type,
-                                        matvar->data_type, matvar->dims, start, stride, edge);
+                err = ReadCompressedDataSlab2(mat, &z, complex_data->Re, matvar->class_type,
+                                              matvar->data_type, matvar->dims, start, stride, edge);
+                if ( err ) {
+                    inflateEnd(&z);
+                    return err;
+                }
 
                 (void)MatSeek(mat, matvar->internal->datapos, SEEK_SET);
 
@@ -5285,11 +5301,11 @@ Mat_VarReadData5(mat_t *mat, matvar_t *matvar, void *data, const int *start, con
                 if ( !(tag[0] & 0xffff0000) ) { /*Data is NOT packed in the tag*/
                     InflateSkip(mat, &z, 4, NULL);
                 }
-                ReadCompressedDataSlab2(mat, &z, complex_data->Im, matvar->class_type,
-                                        matvar->data_type, matvar->dims, start, stride, edge);
+                err = ReadCompressedDataSlab2(mat, &z, complex_data->Im, matvar->class_type,
+                                              matvar->data_type, matvar->dims, start, stride, edge);
             } else {
-                ReadCompressedDataSlab2(mat, &z, data, matvar->class_type, matvar->data_type,
-                                        matvar->dims, start, stride, edge);
+                err = ReadCompressedDataSlab2(mat, &z, data, matvar->class_type, matvar->data_type,
+                                              matvar->dims, start, stride, edge);
             }
             inflateEnd(&z);
             z_copy = 0;
@@ -5300,8 +5316,11 @@ Mat_VarReadData5(mat_t *mat, matvar_t *matvar, void *data, const int *start, con
             if ( matvar->isComplex ) {
                 mat_complex_split_t *complex_data = (mat_complex_split_t *)data;
 
-                ReadDataSlabN(mat, complex_data->Re, matvar->class_type, matvar->data_type,
-                              matvar->rank, matvar->dims, start, stride, edge);
+                err = ReadDataSlabN(mat, complex_data->Re, matvar->class_type, matvar->data_type,
+                                    matvar->rank, matvar->dims, start, stride, edge);
+                if ( err ) {
+                    return err;
+                }
 
                 (void)MatSeek(mat, matvar->internal->datapos + real_bytes, SEEK_SET);
                 err = Read(tag, 4, 2, mat, NULL);
@@ -5316,11 +5335,11 @@ Mat_VarReadData5(mat_t *mat, matvar_t *matvar, void *data, const int *start, con
                 if ( tag[0] & 0xffff0000 ) { /* Data is packed in the tag */
                     (void)MatSeek(mat, -4, SEEK_CUR);
                 }
-                ReadDataSlabN(mat, complex_data->Im, matvar->class_type, matvar->data_type,
-                              matvar->rank, matvar->dims, start, stride, edge);
+                err = ReadDataSlabN(mat, complex_data->Im, matvar->class_type, matvar->data_type,
+                                    matvar->rank, matvar->dims, start, stride, edge);
             } else {
-                ReadDataSlabN(mat, data, matvar->class_type, matvar->data_type, matvar->rank,
-                              matvar->dims, start, stride, edge);
+                err = ReadDataSlabN(mat, data, matvar->class_type, matvar->data_type, matvar->rank,
+                                    matvar->dims, start, stride, edge);
             }
         }
 #if HAVE_ZLIB
@@ -5328,9 +5347,13 @@ Mat_VarReadData5(mat_t *mat, matvar_t *matvar, void *data, const int *start, con
             if ( matvar->isComplex ) {
                 mat_complex_split_t *complex_data = (mat_complex_split_t *)data;
 
-                ReadCompressedDataSlabN(mat, &z, complex_data->Re, matvar->class_type,
-                                        matvar->data_type, matvar->rank, matvar->dims, start,
-                                        stride, edge);
+                err = ReadCompressedDataSlabN(mat, &z, complex_data->Re, matvar->class_type,
+                                              matvar->data_type, matvar->rank, matvar->dims, start,
+                                              stride, edge);
+                if ( err ) {
+                    inflateEnd(&z);
+                    return err;
+                }
 
                 (void)MatSeek(mat, matvar->internal->datapos, SEEK_SET);
                 /* Reset zlib knowledge to before reading real tag */
@@ -5356,12 +5379,12 @@ Mat_VarReadData5(mat_t *mat, matvar_t *matvar, void *data, const int *start, con
                 if ( !(tag[0] & 0xffff0000) ) { /*Data is NOT packed in the tag*/
                     InflateSkip(mat, &z, 4, NULL);
                 }
-                ReadCompressedDataSlabN(mat, &z, complex_data->Im, matvar->class_type,
-                                        matvar->data_type, matvar->rank, matvar->dims, start,
-                                        stride, edge);
+                err = ReadCompressedDataSlabN(mat, &z, complex_data->Im, matvar->class_type,
+                                              matvar->data_type, matvar->rank, matvar->dims, start,
+                                              stride, edge);
             } else {
-                ReadCompressedDataSlabN(mat, &z, data, matvar->class_type, matvar->data_type,
-                                        matvar->rank, matvar->dims, start, stride, edge);
+                err = ReadCompressedDataSlabN(mat, &z, data, matvar->class_type, matvar->data_type,
+                                              matvar->rank, matvar->dims, start, stride, edge);
             }
             inflateEnd(&z);
             z_copy = 0;
@@ -5492,8 +5515,11 @@ Mat_VarReadDataLinear5(mat_t *mat, matvar_t *matvar, void *data, int start, int 
         if ( matvar->isComplex ) {
             mat_complex_split_t *complex_data = (mat_complex_split_t *)data;
 
-            ReadDataSlab1(mat, complex_data->Re, matvar->class_type, matvar->data_type, start,
-                          stride, edge);
+            err = ReadDataSlab1(mat, complex_data->Re, matvar->class_type, matvar->data_type, start,
+                                stride, edge);
+            if ( err ) {
+                return err;
+            }
             (void)MatSeek(mat, matvar->internal->datapos + real_bytes, SEEK_SET);
             err = Read(tag, 4, 2, mat, NULL);
             if ( err ) {
@@ -5507,18 +5533,23 @@ Mat_VarReadDataLinear5(mat_t *mat, matvar_t *matvar, void *data, int start, int 
             if ( tag[0] & 0xffff0000 ) { /* Data is packed in the tag */
                 (void)MatSeek(mat, -4, SEEK_CUR);
             }
-            ReadDataSlab1(mat, complex_data->Im, matvar->class_type, matvar->data_type, start,
-                          stride, edge);
+            err = ReadDataSlab1(mat, complex_data->Im, matvar->class_type, matvar->data_type, start,
+                                stride, edge);
         } else {
-            ReadDataSlab1(mat, data, matvar->class_type, matvar->data_type, start, stride, edge);
+            err = ReadDataSlab1(mat, data, matvar->class_type, matvar->data_type, start, stride,
+                                edge);
         }
 #if HAVE_ZLIB
     } else if ( matvar->compression == MAT_COMPRESSION_ZLIB ) {
         if ( matvar->isComplex ) {
             mat_complex_split_t *complex_data = (mat_complex_split_t *)data;
 
-            ReadCompressedDataSlab1(mat, &z, complex_data->Re, matvar->class_type,
-                                    matvar->data_type, start, stride, edge);
+            err = ReadCompressedDataSlab1(mat, &z, complex_data->Re, matvar->class_type,
+                                          matvar->data_type, start, stride, edge);
+            if ( err ) {
+                inflateEnd(&z);
+                return err;
+            }
 
             (void)MatSeek(mat, matvar->internal->datapos, SEEK_SET);
 
@@ -5545,11 +5576,11 @@ Mat_VarReadDataLinear5(mat_t *mat, matvar_t *matvar, void *data, int start, int 
             if ( !(tag[0] & 0xffff0000) ) { /*Data is NOT packed in the tag*/
                 InflateSkip(mat, &z, 4, NULL);
             }
-            ReadCompressedDataSlab1(mat, &z, complex_data->Im, matvar->class_type,
-                                    matvar->data_type, start, stride, edge);
+            err = ReadCompressedDataSlab1(mat, &z, complex_data->Im, matvar->class_type,
+                                          matvar->data_type, start, stride, edge);
         } else {
-            ReadCompressedDataSlab1(mat, &z, data, matvar->class_type, matvar->data_type, start,
-                                    stride, edge);
+            err = ReadCompressedDataSlab1(mat, &z, data, matvar->class_type, matvar->data_type,
+                                          start, stride, edge);
         }
         inflateEnd(&z);
         z_copy = 0;

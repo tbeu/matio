@@ -19,6 +19,30 @@
 
 /** @cond mat_devman */
 
+/** @brief Detach the stream from the buffers of the calling function
+ *
+ * Unconsumed input is given back to the file, such that the stream never refers
+ * to the local input buffer of a function that has returned.
+ * @ingroup mat_internal
+ * @param mat Pointer to the MAT file
+ * @param z zlib compression stream
+ * @param[in,out] bytesread Number of bytes read from the file
+ */
+static void
+InflateDetach(mat_t *mat, z_streamp z, size_t *bytesread)
+{
+    if ( z->avail_in ) {
+        const mat_off_t offset = -(mat_off_t)z->avail_in;
+        (void)MatSeek(mat, offset, SEEK_CUR);
+        if ( NULL != bytesread ) {
+            *bytesread -= z->avail_in;
+        }
+        z->avail_in = 0;
+    }
+    z->next_in = NULL;
+    z->next_out = NULL;
+}
+
 /** @brief Inflate the data until @c nBytes of uncompressed data has been
  *         inflated
  *
@@ -57,10 +81,10 @@ InflateSkip(mat_t *mat, z_streamp z, int nBytes, size_t *bytesread)
     z->next_out = uncomp_buf;
     err = inflate(z, Z_NO_FLUSH);
     if ( err == Z_STREAM_END ) {
-        z->next_out = NULL;
+        InflateDetach(mat, z, bytesread);
         return MATIO_E_NO_ERROR;
     } else if ( err != Z_OK ) {
-        z->next_out = NULL;
+        InflateDetach(mat, z, bytesread);
         Mat_Critical("InflateSkip: inflate returned %s",
                      zError(err == Z_NEED_DICT ? Z_DATA_ERROR : err));
         return MATIO_E_FILE_FORMAT_VIOLATION;
@@ -111,16 +135,7 @@ InflateSkip(mat_t *mat, z_streamp z, int nBytes, size_t *bytesread)
         }
     }
 
-    if ( z->avail_in ) {
-        const mat_off_t offset = -(mat_off_t)z->avail_in;
-        (void)MatSeek(mat, offset, SEEK_CUR);
-        if ( NULL != bytesread ) {
-            *bytesread -= z->avail_in;
-        }
-        z->avail_in = 0;
-    }
-
-    z->next_out = NULL;
+    InflateDetach(mat, z, bytesread);
 
     return err;
 }
@@ -269,6 +284,7 @@ Inflate(mat_t *mat, z_streamp z, void *buf, unsigned int nBytes, size_t *bytesre
     z->next_out = ZLIB_BYTE_PTR(buf);
     err = inflate(z, Z_NO_FLUSH);
     if ( err != Z_OK ) {
+        InflateDetach(mat, z, bytesread);
         Mat_Critical("Inflate: inflate returned %s",
                      zError(err == Z_NEED_DICT ? Z_DATA_ERROR : err));
         return MATIO_E_FILE_FORMAT_VIOLATION;
@@ -287,6 +303,7 @@ Inflate(mat_t *mat, z_streamp z, void *buf, unsigned int nBytes, size_t *bytesre
         z->next_in = comp_buf;
         err = inflate(z, Z_NO_FLUSH);
         if ( err != Z_OK ) {
+            InflateDetach(mat, z, bytesread);
             Mat_Critical("Inflate: inflate returned %s",
                          zError(err == Z_NEED_DICT ? Z_DATA_ERROR : err));
             return MATIO_E_FILE_FORMAT_VIOLATION;
@@ -295,16 +312,9 @@ Inflate(mat_t *mat, z_streamp z, void *buf, unsigned int nBytes, size_t *bytesre
         }
     }
 
-    if ( z->avail_in ) {
-        const mat_off_t offset = -(mat_off_t)z->avail_in;
-        (void)MatSeek(mat, offset, SEEK_CUR);
-        if ( NULL != bytesread ) {
-            *bytesread -= z->avail_in;
-        }
-        z->avail_in = 0;
-    }
+    InflateDetach(mat, z, bytesread);
 
-    if ( z->avail_out && MatEOF(mat) ) {
+    if ( z->avail_out ) {
         Mat_Warning("Inflate: Unexpected end-of-file: Processed %u bytes, expected %u bytes",
                     nBytes - z->avail_out, nBytes);
         memset(buf, 0, nBytes);
@@ -315,7 +325,9 @@ Inflate(mat_t *mat, z_streamp z, void *buf, unsigned int nBytes, size_t *bytesre
 
 /** @brief Inflates the data in blocks
  *
- * buf must hold at least @c nBytes bytes
+ * buf must hold at least @c nBytes bytes. All bytes of buf are initialized,
+ * unless a bad argument is reported. It is an error if the compressed stream
+ * ends before @c nBytes bytes are inflated.
  * @ingroup mat_internal
  * @param mat Pointer to the MAT file
  * @param z zlib compression stream
@@ -328,7 +340,7 @@ int
 InflateData(mat_t *mat, z_streamp z, void *buf, unsigned int nBytes)
 {
     mat_uint8_t comp_buf[READ_BLOCK_SIZE];
-    int err = MATIO_E_NO_ERROR;
+    int err = MATIO_E_NO_ERROR, zerr;
     unsigned int n;
     size_t bytesread = 0;
 
@@ -353,17 +365,8 @@ InflateData(mat_t *mat, z_streamp z, void *buf, unsigned int nBytes)
     }
     z->avail_out = nBytes;
     z->next_out = ZLIB_BYTE_PTR(buf);
-    err = inflate(z, Z_NO_FLUSH);
-    if ( err == Z_STREAM_END ) {
-        return MATIO_E_NO_ERROR;
-    } else if ( err != Z_OK ) {
-        Mat_Critical("InflateData: inflate returned %s",
-                     zError(err == Z_NEED_DICT ? Z_DATA_ERROR : err));
-        return MATIO_E_FAIL_TO_IDENTIFY;
-    } else {
-        err = MATIO_E_NO_ERROR;
-    }
-    while ( z->avail_out && !z->avail_in ) {
+    zerr = inflate(z, Z_NO_FLUSH);
+    while ( zerr == Z_OK && z->avail_out && !z->avail_in ) {
         size_t nbytes;
         if ( nBytes > READ_BLOCK_SIZE + bytesread ) {
             nbytes = MatRead(mat, comp_buf, 1, READ_BLOCK_SIZE);
@@ -378,31 +381,27 @@ InflateData(mat_t *mat, z_streamp z, void *buf, unsigned int nBytes)
         bytesread += nbytes;
         z->avail_in = (uInt)nbytes;
         z->next_in = comp_buf;
-        err = inflate(z, Z_NO_FLUSH);
-        if ( err == Z_STREAM_END ) {
-            err = MATIO_E_NO_ERROR;
-            break;
-        } else if ( err != Z_OK ) {
-            const char *errMsg = zError(err == Z_NEED_DICT ? Z_DATA_ERROR : err);
-            err = MATIO_E_FAIL_TO_IDENTIFY;
-            Mat_Critical("InflateData: inflate returned %s", errMsg);
-            break;
-        } else {
-            err = MATIO_E_NO_ERROR;
-        }
+        zerr = inflate(z, Z_NO_FLUSH);
     }
 
-    if ( z->avail_in ) {
-        const mat_off_t offset = -(mat_off_t)z->avail_in;
-        (void)MatSeek(mat, offset, SEEK_CUR);
-        /* bytesread -= z->avail_in; */
-        z->avail_in = 0;
-    }
+    InflateDetach(mat, z, NULL);
 
-    if ( z->avail_out && MatEOF(mat) ) {
+    if ( zerr != Z_OK && zerr != Z_STREAM_END ) {
+        Mat_Critical("InflateData: inflate returned %s",
+                     zError(zerr == Z_NEED_DICT ? Z_DATA_ERROR : zerr));
+        err = MATIO_E_FAIL_TO_IDENTIFY;
+    } else if ( z->avail_out && zerr == Z_STREAM_END ) {
+        Mat_Critical("InflateData: Unexpected end of stream: Processed %u bytes, expected %u bytes",
+                     nBytes - z->avail_out, nBytes);
+        err = MATIO_E_FILE_FORMAT_VIOLATION;
+    } else if ( z->avail_out ) {
         Mat_Warning("InflateData: Read beyond EOF error: Processed %u bytes, expected %u bytes",
                     nBytes - z->avail_out, nBytes);
         memset(buf, 0, nBytes);
+    }
+    if ( err && z->avail_out ) {
+        /* Do not expose uninitialized memory if the caller ignores the error */
+        memset((mat_uint8_t *)buf + (nBytes - z->avail_out), 0, z->avail_out);
     }
 
     return err;
