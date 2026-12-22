@@ -172,17 +172,30 @@ Mat_VarWrite4(const mat_t *mat, const matvar_t *matvar)
                 return err;
             }
 
+            if ( nelems > 0 ) {
+                if ( NULL == matvar->data )
+                    return MATIO_E_OUTPUT_BAD_DATA;
+                if ( matvar->isComplex ) {
+                    const mat_complex_split_t *complex_data =
+                        (const mat_complex_split_t *)matvar->data;
+                    if ( NULL == complex_data->Re || NULL == complex_data->Im )
+                        return MATIO_E_OUTPUT_BAD_DATA;
+                }
+            }
+
             x.mrows = (mat_int32_t)matvar->dims[0];
             x.ncols = (mat_int32_t)matvar->dims[1];
             x.imagf = matvar->isComplex ? 1 : 0;
             fwrite(&x, sizeof(Fmatrix), 1, (FILE *)mat->fp);
             fwrite(matvar->name, sizeof(char), x.namelen, (FILE *)mat->fp);
-            if ( matvar->isComplex ) {
-                const mat_complex_split_t *complex_data = (mat_complex_split_t *)matvar->data;
-                fwrite(complex_data->Re, matvar->data_size, nelems, (FILE *)mat->fp);
-                fwrite(complex_data->Im, matvar->data_size, nelems, (FILE *)mat->fp);
-            } else {
-                fwrite(matvar->data, matvar->data_size, nelems, (FILE *)mat->fp);
+            if ( nelems > 0 ) {
+                if ( matvar->isComplex ) {
+                    const mat_complex_split_t *complex_data = (mat_complex_split_t *)matvar->data;
+                    fwrite(complex_data->Re, matvar->data_size, nelems, (FILE *)mat->fp);
+                    fwrite(complex_data->Im, matvar->data_size, nelems, (FILE *)mat->fp);
+                } else {
+                    fwrite(matvar->data, matvar->data_size, nelems, (FILE *)mat->fp);
+                }
             }
             break;
         }
@@ -197,6 +210,21 @@ Mat_VarWrite4(const mat_t *mat, const matvar_t *matvar)
 #endif
 
             sparse = (mat_sparse_t *)matvar->data;
+            if ( NULL == sparse->jc )
+                return MATIO_E_OUTPUT_BAD_DATA;
+            if ( sparse->ndata > 0 && sparse->nir > 0 && NULL == sparse->ir )
+                return MATIO_E_OUTPUT_BAD_DATA;
+            if ( sparse->ndata > 0 ) {
+                if ( matvar->isComplex ) {
+                    const mat_complex_split_t *complex_data =
+                        (const mat_complex_split_t *)sparse->data;
+                    if ( NULL == complex_data || NULL == complex_data->Re ||
+                         NULL == complex_data->Im )
+                        return MATIO_E_OUTPUT_BAD_DATA;
+                } else if ( NULL == sparse->data ) {
+                    return MATIO_E_OUTPUT_BAD_DATA;
+                }
+            }
             x.type += 2;
             x.mrows = sparse->njc > 0 ? sparse->jc[sparse->njc - 1] + 1 : 1;
             x.ncols = matvar->isComplex ? 4 : 3;
@@ -225,28 +253,34 @@ Mat_VarWrite4(const mat_t *mat, const matvar_t *matvar)
             fwrite(&tmp, sizeof(double), 1, (FILE *)mat->fp);
             tmp = 0.;
             if ( matvar->isComplex ) {
-                mat_complex_split_t *complex_data = (mat_complex_split_t *)sparse->data;
-                const char *re = (char *)complex_data->Re;
-                const char *im = (char *)complex_data->Im;
-                for ( i = 0; i < sparse->njc - 1; i++ ) {
-                    for ( j = sparse->jc[i];
-                          j < sparse->jc[i + 1] && j < sparse->ndata && j < sparse->nir; j++ ) {
-                        fwrite(re + j * stride, stride, 1, (FILE *)mat->fp);
+                const mat_complex_split_t *complex_data = (const mat_complex_split_t *)sparse->data;
+                const char *re = NULL != complex_data ? (const char *)complex_data->Re : NULL;
+                const char *im = NULL != complex_data ? (const char *)complex_data->Im : NULL;
+                if ( NULL != re ) {
+                    for ( i = 0; i < sparse->njc - 1; i++ ) {
+                        for ( j = sparse->jc[i];
+                              j < sparse->jc[i + 1] && j < sparse->ndata && j < sparse->nir; j++ ) {
+                            fwrite(re + j * stride, stride, 1, (FILE *)mat->fp);
+                        }
                     }
                 }
                 fwrite(&tmp, stride, 1, (FILE *)mat->fp);
-                for ( i = 0; i < sparse->njc - 1; i++ ) {
-                    for ( j = sparse->jc[i];
-                          j < sparse->jc[i + 1] && j < sparse->ndata && j < sparse->nir; j++ ) {
-                        fwrite(im + j * stride, stride, 1, (FILE *)mat->fp);
+                if ( NULL != im ) {
+                    for ( i = 0; i < sparse->njc - 1; i++ ) {
+                        for ( j = sparse->jc[i];
+                              j < sparse->jc[i + 1] && j < sparse->ndata && j < sparse->nir; j++ ) {
+                            fwrite(im + j * stride, stride, 1, (FILE *)mat->fp);
+                        }
                     }
                 }
             } else {
-                const char *data = (char *)sparse->data;
-                for ( i = 0; i < sparse->njc - 1; i++ ) {
-                    for ( j = sparse->jc[i];
-                          j < sparse->jc[i + 1] && j < sparse->ndata && j < sparse->nir; j++ ) {
-                        fwrite(data + j * stride, stride, 1, (FILE *)mat->fp);
+                const char *data = (const char *)sparse->data;
+                if ( NULL != data ) {
+                    for ( i = 0; i < sparse->njc - 1; i++ ) {
+                        for ( j = sparse->jc[i];
+                              j < sparse->jc[i + 1] && j < sparse->ndata && j < sparse->nir; j++ ) {
+                            fwrite(data + j * stride, stride, 1, (FILE *)mat->fp);
+                        }
                     }
                 }
             }
@@ -296,7 +330,8 @@ Mat_VarRead4(mat_t *mat, matvar_t *matvar)
             }
 
             if ( matvar->isComplex ) {
-                mat_complex_split_t *complex_data = ComplexCalloc(matvar->nbytes);
+                mat_complex_split_t *complex_data =
+                    matvar->nbytes > 0 ? ComplexCalloc(matvar->nbytes) : NULL;
                 if ( NULL != complex_data ) {
                     err =
                         ReadDoubleData(mat, (double *)complex_data->Re, matvar->data_type, nelems);
@@ -508,7 +543,7 @@ Mat_VarRead4(mat_t *mat, matvar_t *matvar)
                    regardless of the type declared in the file. */
                 matvar->data_type = MAT_T_DOUBLE;
 #endif
-                if ( matvar->isComplex ) {
+                if ( matvar->isComplex && sparse->ndata > 0 ) {
                     mat_complex_split_t *complex_data;
                     err = Mul(&nBytes, sparse->ndata, Mat_SizeOf(matvar->data_type));
                     if ( err ) {

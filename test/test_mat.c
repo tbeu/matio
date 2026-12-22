@@ -1448,6 +1448,12 @@ test_write_empty_2d_numeric(enum matio_classes matvar_class, const char *output_
     mat_t *mat;
     const size_t dims[2] = {0, 10};
     enum matio_types matvar_datatype = MAT_T_UNKNOWN;
+    const char *tmp_name = "test_write_empty_complex_mat4.mat";
+    mat_t *cmat;
+    matvar_t *cvar, *svar, *rc, *rs;
+    mat_uint32_t jc[2] = {0, 0};
+    mat_sparse_t sparse = {0};
+    const size_t sdims[2] = {2, 1};
 
     switch ( matvar_class ) {
         case MAT_C_DOUBLE:
@@ -1493,6 +1499,54 @@ test_write_empty_2d_numeric(enum matio_classes matvar_class, const char *output_
     } else {
         err = 1;
     }
+
+    if ( err || mat_file_ver != MAT_FT_MAT4 || matvar_class != MAT_C_DOUBLE ) {
+        return err;
+    }
+
+    cmat = Mat_CreateVer(tmp_name, NULL, MAT_FT_MAT4);
+    if ( NULL == cmat ) {
+        return 1;
+    }
+
+    cvar = Mat_VarCreate("empty_c", MAT_C_DOUBLE, MAT_T_DOUBLE, 2, dims, NULL, MAT_F_COMPLEX);
+    sparse.njc = 2;
+    sparse.jc = jc;
+    svar = Mat_VarCreate("empty_sp", MAT_C_SPARSE, MAT_T_DOUBLE, 2, sdims, &sparse,
+                         MAT_F_COMPLEX | MAT_F_DONT_COPY_DATA);
+    if ( NULL == cvar || NULL == svar ) {
+        err = 1;
+    } else {
+        err |= Mat_VarWrite(cmat, cvar, MAT_COMPRESSION_NONE);
+        err |= Mat_VarWrite(cmat, svar, MAT_COMPRESSION_NONE);
+    }
+    Mat_VarFree(cvar);
+    Mat_VarFree(svar);
+    Mat_Close(cmat);
+
+    if ( err ) {
+        remove(tmp_name);
+        return err;
+    }
+
+    cmat = Mat_Open(tmp_name, MAT_ACC_RDONLY);
+    if ( NULL == cmat ) {
+        remove(tmp_name);
+        return 1;
+    }
+
+    rc = Mat_VarRead(cmat, "empty_c");
+    rs = Mat_VarRead(cmat, "empty_sp");
+    if ( NULL == rc || !rc->isComplex || rc->rank != 2 || rc->dims[0] != 0 || rc->dims[1] != 10 ) {
+        err = 1;
+    }
+    if ( NULL == rs || !rs->isComplex || rs->class_type != MAT_C_SPARSE ) {
+        err = 1;
+    }
+    Mat_VarFree(rc);
+    Mat_VarFree(rs);
+    Mat_Close(cmat);
+    remove(tmp_name);
 
     return err;
 }
