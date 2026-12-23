@@ -20,3 +20,9 @@ AT_KEYWORDS([var_api])
 AT_CHECK([cp $srcdir/results/var_api_create_null_fieldname.out expout
           $builddir/test_mat var_api_create_null_fieldname],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Skip more compressed data than fits in an int byte count])
+AT_KEYWORDS([var_api])
+AT_CHECK([cp $srcdir/results/inflate_skip_data_overflow.out expout
+          $builddir/test_mat inflate_skip_data_overflow],[0],[expout],[])
+AT_CLEANUP

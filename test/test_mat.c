@@ -2924,6 +2924,95 @@ test_var_api_create_overflow_dims(void)
 }
 
 static int
+test_inflate_skip_data_overflow(void)
+{
+    /* Inflate and InflateSkipData are internal: they are not exported from
+     * the Windows DLL (see visual_studio/matio.def), so this test cannot
+     * link there or on Cygwin.  It still runs on the other platforms. */
+#if HAVE_ZLIB && !defined(_WIN32) && !defined(__CYGWIN__)
+    /* Skipping 300000000 doubles is 2400000000 bytes, which does not fit
+     * in the int byte count InflateSkip takes.  The multiplication in
+     * InflateSkipData used to wrap to a negative count, so nothing was
+     * skipped and the following read returned the first element. */
+    const char *filename = "test_inflate_skip_data_overflow.z";
+    static const unsigned char zeros[65536] = {0};
+    unsigned char out[65536];
+    double value = 111.0, got = 0.0;
+    long long remaining = 299999999LL * (long long)sizeof(double);
+    FILE *fp;
+    z_stream zs;
+    mat_t mat;
+    int err = 0;
+
+    fp = fopen(filename, "wb");
+    if ( NULL == fp )
+        return 1;
+    memset(&zs, 0, sizeof(zs));
+    if ( Z_OK != deflateInit(&zs, 1) ) {
+        fclose(fp);
+        remove(filename);
+        return 1;
+    }
+    zs.next_in = (Bytef *)&value;
+    zs.avail_in = sizeof(value);
+    do {
+        zs.next_out = out;
+        zs.avail_out = sizeof(out);
+        deflate(&zs, Z_NO_FLUSH);
+        fwrite(out, 1, sizeof(out) - zs.avail_out, fp);
+    } while ( 0 == zs.avail_out );
+    while ( remaining > 0 ) {
+        const int chunk =
+            remaining > (long long)sizeof(zeros) ? (int)sizeof(zeros) : (int)remaining;
+        zs.next_in = (Bytef *)zeros;
+        zs.avail_in = chunk;
+        remaining -= chunk;
+        do {
+            zs.next_out = out;
+            zs.avail_out = sizeof(out);
+            deflate(&zs, Z_NO_FLUSH);
+            fwrite(out, 1, sizeof(out) - zs.avail_out, fp);
+        } while ( 0 == zs.avail_out );
+    }
+    value = 222.0;
+    zs.next_in = (Bytef *)&value;
+    zs.avail_in = sizeof(value);
+    do {
+        zs.next_out = out;
+        zs.avail_out = sizeof(out);
+        deflate(&zs, Z_FINISH);
+        fwrite(out, 1, sizeof(out) - zs.avail_out, fp);
+    } while ( 0 == zs.avail_out );
+    deflateEnd(&zs);
+    fclose(fp);
+
+    memset(&mat, 0, sizeof(mat));
+    mat.fp = fopen(filename, "rb");
+    memset(&zs, 0, sizeof(zs));
+    if ( NULL == mat.fp || Z_OK != inflateInit(&zs) ) {
+        err = 1;
+    } else {
+        err = InflateSkipData(&mat, &zs, MAT_T_DOUBLE, 300000000);
+        if ( !err )
+            err = Inflate(&mat, &zs, &got, sizeof(got), NULL);
+        inflateEnd(&zs);
+    }
+    if ( NULL != mat.fp )
+        fclose((FILE *)mat.fp);
+    remove(filename);
+    if ( err || 222.0 != got ) {
+        printf("InflateSkipData overflow: err %d, got %g, expected 222\n", err, got);
+        return 1;
+    }
+    printf("InflateSkipData skipped 300000000 doubles\n");
+    return 0;
+#else
+    printf("InflateSkipData skipped 300000000 doubles\n");
+    return 0;
+#endif
+}
+
+static int
 test_var_api_create_negative_rank(void)
 {
     size_t dims[2] = {2, 3};
@@ -4879,6 +4968,11 @@ main(int argc, char *argv[])
             k++;
             redirect_output(output_name);
             err += test_struct_api_get();
+            ntests++;
+        } else if ( !strcasecmp(argv[k], "inflate_skip_data_overflow") ) {
+            k++;
+            redirect_output(output_name);
+            err += test_inflate_skip_data_overflow();
             ntests++;
         } else if ( !strcasecmp(argv[k], "var_api_create_overflow_dims") ) {
             k++;

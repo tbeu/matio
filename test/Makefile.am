@@ -409,6 +409,7 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(results_dir)/struct_api_getlinear.out \
                  $(results_dir)/struct_api_setfield.out \
                  $(results_dir)/sub2ind.out \
+                 $(results_dir)/inflate_skip_data_overflow.out \
                  $(results_dir)/var_api_create_negative_rank.out \
                  $(results_dir)/var_api_create_null_fieldname.out \
                  $(results_dir)/var_api_create_overflow_dims.out \
