@@ -2959,8 +2959,8 @@ test_inflate_skip_data_overflow(void)
         fwrite(out, 1, sizeof(out) - zs.avail_out, fp);
     } while ( 0 == zs.avail_out );
     while ( remaining > 0 ) {
-        const int chunk = remaining > (long long)sizeof(zeros) ? (int)sizeof(zeros)
-                                                                : (int)remaining;
+        const int chunk =
+            remaining > (long long)sizeof(zeros) ? (int)sizeof(zeros) : (int)remaining;
         zs.next_in = (Bytef *)zeros;
         zs.avail_in = chunk;
         remaining -= chunk;
