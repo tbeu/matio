@@ -538,6 +538,9 @@ Mat_VarGetStructsLinear(const matvar_t *matvar, int start, int stride, int edge,
     if ( matvar == NULL || matvar->rank > 10 || matvar->data == NULL )
         return NULL;
 
+    if ( CheckEdgeOverflow(1, &edge, matvar->internal->num_fields) )
+        return NULL;
+
     struct_slab = Mat_VarDuplicate(matvar, 0);
     if ( NULL == struct_slab )
         return NULL;
