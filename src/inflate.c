@@ -154,6 +154,9 @@ InflateSkip(mat_t *mat, z_streamp z, int nBytes, size_t *bytesread)
 int
 InflateSkipData(mat_t *mat, z_streamp z, enum matio_types data_type, int len)
 {
+    size_t data_size;
+    int max_len, err = MATIO_E_NO_ERROR;
+
     if ( mat == NULL || z == NULL || len < 1 )
         return MATIO_E_BAD_ARGUMENT;
 
@@ -166,7 +169,23 @@ InflateSkipData(mat_t *mat, z_streamp z, enum matio_types data_type, int len)
             break;
     }
 
-    return InflateSkip(mat, z, (unsigned int)Mat_SizeOf(data_type) * len, NULL);
+    data_size = Mat_SizeOf(data_type);
+    if ( 0 == data_size )
+        return MATIO_E_NO_ERROR;
+
+    /* InflateSkip takes the byte count as int, so skip in chunks whose
+     * byte count cannot overflow int.  A single multiplication wraps for
+     * len > INT_MAX / data_size (e.g. 300000000 doubles) and the wrapped
+     * negative count made InflateSkip return without skipping anything. */
+    max_len = INT_MAX / (int)data_size;
+    while ( len > 0 ) {
+        const int chunk = len < max_len ? len : max_len;
+        err = InflateSkip(mat, z, (int)(data_size * (size_t)chunk), NULL);
+        if ( err )
+            break;
+        len -= chunk;
+    }
+    return err;
 }
 
 /** @brief Inflates the dimensions tag and the dimensions data
