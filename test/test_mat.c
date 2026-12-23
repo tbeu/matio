@@ -2926,7 +2926,10 @@ test_var_api_create_overflow_dims(void)
 static int
 test_inflate_skip_data_overflow(void)
 {
-#if HAVE_ZLIB
+    /* Inflate and InflateSkipData are internal: they are not exported from
+     * the Windows DLL (see visual_studio/matio.def), so this test cannot
+     * link there or on Cygwin.  It still runs on the other platforms. */
+#if HAVE_ZLIB && !defined(_WIN32) && !defined(__CYGWIN__)
     /* Skipping 300000000 doubles is 2400000000 bytes, which does not fit
      * in the int byte count InflateSkip takes.  The multiplication in
      * InflateSkipData used to wrap to a negative count, so nothing was
