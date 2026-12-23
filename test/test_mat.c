@@ -14,6 +14,7 @@
 #include <string.h>
 #include <math.h>
 #include <errno.h>
+#include <limits.h>
 #if !defined(HAVE_STRCASECMP)
 #define strcasecmp(a, b) strcmp(a, b)
 #endif
@@ -3196,6 +3197,18 @@ test_struct_api_getlinear(void)
     matvar2 = Mat_VarGetStructsLinear(matvar, 0, 4, 3, 0);
     Mat_VarPrint(matvar2, 1);
     Mat_VarFree(matvar2);
+
+    matvar2 = Mat_VarGetStructsLinear(matvar, 0, 1, -1, 0);
+    if ( matvar2 != NULL ) {
+        Mat_VarFree(matvar2);
+        err = 1;
+    }
+
+    matvar2 = Mat_VarGetStructsLinear(matvar, 0, 1, INT_MAX, 0);
+    if ( matvar2 != NULL ) {
+        Mat_VarFree(matvar2);
+        err = 1;
+    }
 
     Mat_VarFree(matvar);
 
