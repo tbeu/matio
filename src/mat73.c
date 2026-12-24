@@ -1188,7 +1188,8 @@ Mat_H5ReadDatasetInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id)
     /* Test if dataset type is compound and if so if it's complex */
     {
         hid_t type_id = H5Dget_type(dset_id);
-        if ( Mat_H5TypeIsComplex(type_id) ) {
+        /* Character data is always stored flat, never as mat_complex_split_t */
+        if ( matvar->class_type != MAT_C_CHAR && Mat_H5TypeIsComplex(type_id) ) {
             matvar->isComplex = MAT_F_COMPLEX;
         }
         H5Tclose(type_id);
