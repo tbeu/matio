@@ -4670,16 +4670,16 @@ Mat_VarRead5(mat_t *mat, matvar_t *matvar)
 }
 
 #if HAVE_ZLIB
-#define GET_DATA_SLAB2(T)                              \
-    do {                                               \
-        ptr_in += start[1] * dims[0] + start[0];       \
-        for ( i = 0; i < edge[1]; i++ ) {              \
-            for ( j = 0; j < edge[0]; j++ ) {          \
+#define GET_DATA_SLAB2(T)                                              \
+    do {                                                               \
+        ptr_in += start[1] * dims[0] + start[0];                       \
+        for ( i = 0; i < edge[1]; i++ ) {                              \
+            for ( j = 0; j < edge[0]; j++ ) {                          \
                 *ptr = (T)(*(ptr_in + (size_t)j * (size_t)stride[0])); \
-                ptr++;                                 \
-            }                                          \
-            ptr_in += stride[1] * dims[0];             \
-        }                                              \
+                ptr++;                                                 \
+            }                                                          \
+            ptr_in += stride[1] * dims[0];                             \
+        }                                                              \
     } while ( 0 )
 
 #define GET_DATA_SLABN(T)                                                                         \
@@ -5036,16 +5036,16 @@ GetDataSlab(void *data_in, void *data_out, enum matio_classes class_type,
 #undef GET_DATA_SLABN_INT64
 #undef GET_DATA_SLABN_UINT64
 
-#define GET_DATA_LINEAR                                        \
-    do {                                                       \
-        ptr_in += start;                                       \
-        if ( !stride ) {                                       \
-            memcpy(ptr, ptr_in, (size_t)edge * data_size);     \
-        } else {                                               \
-            int i;                                             \
-            for ( i = 0; i < edge; i++ )                       \
+#define GET_DATA_LINEAR                                                        \
+    do {                                                                       \
+        ptr_in += start;                                                       \
+        if ( !stride ) {                                                       \
+            memcpy(ptr, ptr_in, (size_t)edge * data_size);                     \
+        } else {                                                               \
+            int i;                                                             \
+            for ( i = 0; i < edge; i++ )                                       \
                 memcpy(ptr++, ptr_in + (size_t)i * (size_t)stride, data_size); \
-        }                                                      \
+        }                                                                      \
     } while ( 0 )
 
 static int
