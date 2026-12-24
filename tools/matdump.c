@@ -53,7 +53,8 @@ MulDims(const matvar_t *matvar, size_t *nelems)
 static size_t
 matvar_elem_count(const matvar_t *matvar)
 {
-    if ( matvar == NULL || matvar->data_size <= 0 )
+    /* Complex data is a mat_complex_split_t, not a flat array of nbytes bytes */
+    if ( matvar == NULL || matvar->data_size <= 0 || matvar->isComplex )
         return 0;
     return matvar->nbytes / (size_t)matvar->data_size;
 }
@@ -201,7 +202,7 @@ snprint_mcos_string_row(const matvar_t *any, int row, char *buf, size_t bufsz)
     size_t n = 1, nstrs, header_len, char_offset, slen, j, nbytes_needed;
     int pos = 0;
 
-    if ( any == NULL || any->class_type != MAT_C_UINT64 || any->data == NULL )
+    if ( any == NULL || any->class_type != MAT_C_UINT64 || any->data == NULL || any->isComplex )
         return 0;
 
     if ( MulDims(any, &n) || n <= 4 )
@@ -433,6 +434,9 @@ snprint_cell_value(const matvar_t *v, char *buf, size_t bufsz)
 {
     if ( v == NULL )
         return mat_snprintf(buf, bufsz, "[]");
+
+    if ( v->isComplex )
+        return mat_snprintf(buf, bufsz, "...");
 
     if ( v->class_type == MAT_C_DOUBLE && v->data != NULL ) {
         return mat_snprintf(buf, bufsz, "%g", *(const double *)v->data);
@@ -723,7 +727,7 @@ print_human_string(const matvar_t *matvar)
 {
     const matvar_t *any = Mat_VarGetStructFieldByName(matvar, "any", 0);
     Mat_Message("%s = string:", matvar->name ? matvar->name : "");
-    if ( any != NULL && any->class_type == MAT_C_UINT64 && any->data != NULL ) {
+    if ( any != NULL && any->class_type == MAT_C_UINT64 && any->data != NULL && !any->isComplex ) {
         const mat_uint64_t *u64 = (const mat_uint64_t *)any->data;
         size_t n = 1;
         size_t nbytes_needed;
@@ -920,7 +924,8 @@ print_human_dictionary(const matvar_t *matvar)
         } else if ( key_var->class_type == MAT_C_OBJECT ) {
             /* String key: count from "any" field */
             matvar_t *any = Mat_VarGetStructFieldByName(key_var, "any", 0);
-            if ( any != NULL && any->class_type == MAT_C_UINT64 && any->data != NULL ) {
+            if ( any != NULL && any->class_type == MAT_C_UINT64 && any->data != NULL &&
+                 !any->isComplex ) {
                 const mat_uint64_t *u64 = (const mat_uint64_t *)any->data;
                 size_t n = 1;
                 size_t nbytes_needed;
@@ -1042,7 +1047,8 @@ print_human_object(const matvar_t *matvar)
                     if ( fld == NULL ) {
                         printf(" = (null)\n");
                     } else if ( fld->class_type == MAT_C_DOUBLE && fld->data != NULL &&
-                                fld->rank == 2 && fld->dims[0] == 1 && fld->dims[1] == 1 ) {
+                                !fld->isComplex && fld->rank == 2 && fld->dims[0] == 1 &&
+                                fld->dims[1] == 1 ) {
                         printf(" = %g\n", *(double *)fld->data);
                     } else if ( fld->class_type == MAT_C_CHAR && fld->data != NULL ) {
                         printf(" = '");
