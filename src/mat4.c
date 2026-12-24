@@ -362,6 +362,8 @@ Mat_VarRead4(mat_t *mat, matvar_t *matvar)
                 /* matvar->dims[1] either is 3 for real or 4 for complex sparse */
                 matvar->isComplex = matvar->dims[1] == 4 ? 1 : 0;
                 if ( 0 == matvar->dims[0] ) {
+                    free(matvar->data);
+                    matvar->data = NULL;
                     return MATIO_E_FILE_FORMAT_VIOLATION;
                 }
                 sparse = (mat_sparse_t *)matvar->data;
@@ -411,6 +413,15 @@ Mat_VarRead4(mat_t *mat, matvar_t *matvar)
                     return MATIO_E_FILE_FORMAT_VIOLATION;
                 }
                 matvar->dims[0] = (size_t)tmp;
+                for ( i = 0; i < sparse->nir; i++ ) {
+                    if ( (size_t)sparse->ir[i] >= matvar->dims[0] ) {
+                        free(sparse->ir);
+                        free(matvar->data);
+                        matvar->data = NULL;
+                        Mat_Critical("Invalid row index for sparse matrix");
+                        return MATIO_E_FILE_FORMAT_VIOLATION;
+                    }
+                }
 
                 fpos = MatTell(mat);
                 if ( fpos == -1L ) {
@@ -466,6 +477,17 @@ Mat_VarRead4(mat_t *mat, matvar_t *matvar)
                                 matvar->data = NULL;
                                 return MATIO_E_FILE_FORMAT_VIOLATION;
                             }
+                            for ( i = 0; i < sparse->nir; i++ ) {
+                                if ( 0 == jc[i] || (size_t)jc[i] > matvar->dims[1] ) {
+                                    free(jc);
+                                    free(sparse->jc);
+                                    free(sparse->ir);
+                                    free(matvar->data);
+                                    matvar->data = NULL;
+                                    Mat_Critical("Invalid column index for sparse matrix");
+                                    return MATIO_E_FILE_FORMAT_VIOLATION;
+                                }
+                            }
                             for ( i = 1; i < sparse->njc - 1; i++ ) {
                                 while ( j < sparse->nir && jc[j] <= i )
                                     j++;
@@ -491,6 +513,13 @@ Mat_VarRead4(mat_t *mat, matvar_t *matvar)
                     }
                 } else {
                     sparse->jc = (mat_uint32_t *)calloc(nBytes, 1);
+                    if ( NULL == sparse->jc ) {
+                        free(sparse->ir);
+                        free(matvar->data);
+                        matvar->data = NULL;
+                        Mat_Critical("Couldn't allocate memory for the sparse index array");
+                        return MATIO_E_OUT_OF_MEMORY;
+                    }
                 }
                 err = ReadDoubleData(mat, &tmp, data_type, 1);
                 if ( err ) {
@@ -1050,6 +1079,10 @@ Mat_VarReadNextInfo4(mat_t *mat)
     }
     if ( mat->byteswap )
         Mat_int32Swap(&tmp);
+    if ( tmp < 0 ) {
+        Mat_VarFree(matvar);
+        return NULL;
+    }
     matvar->dims[0] = tmp;
 
     if ( 0 != Read(&tmp, sizeof(int), 1, mat, NULL) ) {
@@ -1058,12 +1091,19 @@ Mat_VarReadNextInfo4(mat_t *mat)
     }
     if ( mat->byteswap )
         Mat_int32Swap(&tmp);
-    matvar->dims[1] = tmp;
-
-    if ( 0 != Read(&(matvar->isComplex), sizeof(int), 1, mat, NULL) ) {
+    if ( tmp < 0 ) {
         Mat_VarFree(matvar);
         return NULL;
     }
+    matvar->dims[1] = tmp;
+
+    if ( 0 != Read(&tmp, sizeof(int), 1, mat, NULL) ) {
+        Mat_VarFree(matvar);
+        return NULL;
+    }
+    if ( mat->byteswap )
+        Mat_int32Swap(&tmp);
+    matvar->isComplex = tmp != 0;
     if ( matvar->isComplex && MAT_C_CHAR == matvar->class_type ) {
         Mat_VarFree(matvar);
         return NULL;
