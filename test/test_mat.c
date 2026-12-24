@@ -92,6 +92,8 @@ static const char *helptestsstr[] = {
     "write_allzero_sparse     - Write a real 2D all-zero sparse array to a matlab file.",
     "                           The class of the numeric array is set by the -c",
     "                           option or double if not set.",
+    "read_mat4_invalid        - Reject crafted MAT4 files with negative",
+    "                           dimensions or out-of-range sparse indices.",
     "write_empty_2d_numeric   - Write an empty 2D numeric array to a matlab file.",
     "                           The class of the numeric array is set by the -c",
     "                           option or double if not set.",
@@ -1439,6 +1441,104 @@ test_write_complex_2d_numeric(enum matio_classes matvar_class, const char *outpu
         return 1;
     }
     return test_write_complex_numeric(matvar_class, output_name, dim_append, 2, dims);
+}
+
+/* Regression test: crafted MAT4 files with negative dimensions or
+   out-of-range sparse indices must be rejected, valid files still read. */
+static int
+test_read_mat4_invalid(void)
+{
+    int err = 0;
+    const char *name = "test_read_mat4_invalid.mat";
+    FILE *fp;
+    mat_t *mat;
+    matvar_t *matvar;
+    mat_int32_t header[5];
+    double data[6];
+
+    /* Negative mrows with ncols=0 (accepted as dims[0]==SIZE_MAX before) */
+    fp = fopen(name, "wb");
+    if ( NULL == fp )
+        return 1;
+    header[0] = 0;  /* double, little endian */
+    header[1] = -1; /* mrows */
+    header[2] = 0;  /* ncols */
+    header[3] = 0;  /* imagf */
+    header[4] = 2;  /* namelen */
+    fwrite(header, sizeof(header), 1, fp);
+    fwrite("x\0", 1, 2, fp);
+    fclose(fp);
+    mat = Mat_Open(name, MAT_ACC_RDONLY);
+    if ( NULL != mat ) {
+        matvar = Mat_VarReadNext(mat);
+        if ( NULL != matvar ) {
+            err = 1;
+            Mat_VarFree(matvar);
+        }
+        Mat_Close(mat);
+    }
+    remove(name);
+
+    /* Sparse row index outside the declared row dimension */
+    fp = fopen(name, "wb");
+    if ( NULL == fp )
+        return 1;
+    header[0] = 2; /* double sparse */
+    header[1] = 2; /* nnz + 1 */
+    header[2] = 3; /* real sparse */
+    header[3] = 0;
+    header[4] = 2;
+    fwrite(header, sizeof(header), 1, fp);
+    fwrite("s\0", 1, 2, fp);
+    data[0] = 1000000000.0; /* row index (1-based), rows = 2 below */
+    data[1] = 2.0;          /* row dimension */
+    data[2] = 1.0;          /* column index (1-based) */
+    data[3] = 3.0;          /* column dimension */
+    data[4] = 42.0;         /* value */
+    data[5] = 0.0;
+    fwrite(data, sizeof(data), 1, fp);
+    fclose(fp);
+    mat = Mat_Open(name, MAT_ACC_RDONLY);
+    if ( NULL == mat ) {
+        err = 1;
+    } else {
+        matvar = Mat_VarReadNext(mat);
+        if ( NULL != matvar ) {
+            err = 1;
+            Mat_VarFree(matvar);
+        }
+        Mat_Close(mat);
+    }
+    remove(name);
+
+    /* Same sparse variable with a valid row index must still read */
+    fp = fopen(name, "wb");
+    if ( NULL == fp )
+        return 1;
+    fwrite(header, sizeof(header), 1, fp);
+    fwrite("s\0", 1, 2, fp);
+    data[0] = 1.0;
+    fwrite(data, sizeof(data), 1, fp);
+    fclose(fp);
+    mat = Mat_Open(name, MAT_ACC_RDONLY);
+    if ( NULL == mat ) {
+        err = 1;
+    } else {
+        mat_sparse_t *sparse;
+        matvar = Mat_VarReadNext(mat);
+        if ( NULL == matvar || matvar->dims[0] != 2 || matvar->dims[1] != 3 ) {
+            err = 1;
+        } else {
+            sparse = (mat_sparse_t *)matvar->data;
+            if ( NULL == sparse || sparse->nir != 1 || sparse->ir[0] != 0 )
+                err = 1;
+        }
+        Mat_VarFree(matvar);
+        Mat_Close(mat);
+    }
+    remove(name);
+
+    return err;
 }
 
 static int
@@ -4700,6 +4800,10 @@ main(int argc, char *argv[])
             if ( NULL == output_name )
                 output_name = "test_write_complex_2d_numeric.mat";
             err += test_write_complex_2d_numeric(matvar_class, output_name, dim_append);
+            ntests++;
+        } else if ( !strcasecmp(argv[k], "read_mat4_invalid") ) {
+            k++;
+            err += test_read_mat4_invalid();
             ntests++;
         } else if ( !strcasecmp(argv[k], "write_empty_2d_numeric") ) {
             k++;
