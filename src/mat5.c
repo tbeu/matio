@@ -4675,7 +4675,7 @@ Mat_VarRead5(mat_t *mat, matvar_t *matvar)
         ptr_in += start[1] * dims[0] + start[0];       \
         for ( i = 0; i < edge[1]; i++ ) {              \
             for ( j = 0; j < edge[0]; j++ ) {          \
-                *ptr = (T)(*(ptr_in + j * stride[0])); \
+                *ptr = (T)(*(ptr_in + (size_t)j * (size_t)stride[0])); \
                 ptr++;                                 \
             }                                          \
             ptr_in += stride[1] * dims[0];             \
@@ -5044,7 +5044,7 @@ GetDataSlab(void *data_in, void *data_out, enum matio_classes class_type,
         } else {                                               \
             int i;                                             \
             for ( i = 0; i < edge; i++ )                       \
-                memcpy(ptr++, ptr_in + i * stride, data_size); \
+                memcpy(ptr++, ptr_in + (size_t)i * (size_t)stride, data_size); \
         }                                                      \
     } while ( 0 )
 
