@@ -2984,6 +2984,91 @@ test_var_api_create_null_fieldname(void)
 }
 
 static int
+test_mat73_sparse_empty_jc(void)
+{
+#if defined(HAVE_HDF5) && HAVE_HDF5
+    const char *filename = "mat73_sparse_empty_jc.mat";
+    hid_t fcpl_id, file_id, group_id, space_id, type_id, attr_id, dset_id;
+    hsize_t dim = 0;
+    mat_uint64_t nrows = 5;
+    mat_t *mat;
+    matvar_t *matvar;
+    FILE *fp;
+    int err = 0, i;
+
+    /* Craft a v7.3 sparse variable whose jc dataset is empty. jc holds
+     * ncols + 1 entries, so an empty jc must be rejected instead of
+     * underflowing the column count to SIZE_MAX. */
+    fcpl_id = H5Pcreate(H5P_FILE_CREATE);
+    H5Pset_userblock(fcpl_id, 512);
+    file_id = H5Fcreate(filename, H5F_ACC_TRUNC, fcpl_id, H5P_DEFAULT);
+    H5Pclose(fcpl_id);
+    if ( file_id < 0 )
+        return 1;
+    group_id = H5Gcreate(file_id, "s", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+    type_id = H5Tcopy(H5T_C_S1);
+    H5Tset_size(type_id, 6);
+    space_id = H5Screate(H5S_SCALAR);
+    attr_id = H5Acreate(group_id, "MATLAB_class", type_id, space_id, H5P_DEFAULT, H5P_DEFAULT);
+    H5Awrite(attr_id, type_id, "double");
+    H5Aclose(attr_id);
+    H5Tclose(type_id);
+    attr_id =
+        H5Acreate(group_id, "MATLAB_sparse", H5T_NATIVE_UINT64, space_id, H5P_DEFAULT, H5P_DEFAULT);
+    H5Awrite(attr_id, H5T_NATIVE_UINT64, &nrows);
+    H5Aclose(attr_id);
+    H5Sclose(space_id);
+    space_id = H5Screate_simple(1, &dim, NULL);
+    dset_id = H5Dcreate(group_id, "jc", H5T_NATIVE_UINT64, space_id, H5P_DEFAULT, H5P_DEFAULT,
+                        H5P_DEFAULT);
+    H5Dclose(dset_id);
+    dset_id = H5Dcreate(group_id, "ir", H5T_NATIVE_UINT64, space_id, H5P_DEFAULT, H5P_DEFAULT,
+                        H5P_DEFAULT);
+    H5Dclose(dset_id);
+    dset_id = H5Dcreate(group_id, "data", H5T_NATIVE_DOUBLE, space_id, H5P_DEFAULT, H5P_DEFAULT,
+                        H5P_DEFAULT);
+    H5Dclose(dset_id);
+    H5Sclose(space_id);
+    H5Gclose(group_id);
+    H5Fclose(file_id);
+
+    fp = fopen(filename, "r+b");
+    if ( NULL == fp )
+        return 1;
+    fputs("MATLAB 7.3 MAT-file", fp);
+    for ( i = 19; i < 124; i++ )
+        fputc(' ', fp);
+    fputc(0, fp);
+    fputc(2, fp);
+    fputs("IM", fp);
+    fclose(fp);
+
+    Mat_LogInitFunc("test_mat", silent_logfunc);
+    mat = Mat_Open(filename, MAT_ACC_RDONLY);
+    if ( NULL == mat ) {
+        printf("Unexpected failure to open sparse empty jc file\n");
+        err = 1;
+    } else {
+        matvar = Mat_VarReadNextInfo(mat);
+        if ( NULL != matvar ) {
+            printf("Unexpected non-NULL variable for sparse empty jc\n");
+            Mat_VarFree(matvar);
+            err = 1;
+        } else {
+            printf("Sparse empty jc rejected\n");
+        }
+        Mat_Close(mat);
+    }
+    Mat_LogClose();
+    remove(filename);
+    return err;
+#else
+    printf("Sparse empty jc rejected\n");
+    return 0;
+#endif
+}
+
+static int
 test_struct_api_setfield(void)
 {
     size_t dims[2];
@@ -4894,6 +4979,11 @@ main(int argc, char *argv[])
             k++;
             redirect_output(output_name);
             err += test_var_api_create_null_fieldname();
+            ntests++;
+        } else if ( !strcasecmp(argv[k], "mat73_sparse_empty_jc") ) {
+            k++;
+            redirect_output(output_name);
+            err += test_mat73_sparse_empty_jc();
             ntests++;
         } else if ( !strcasecmp(argv[k], "cell_api_set") ) {
             k++;
