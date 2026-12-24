@@ -1443,7 +1443,6 @@ test_write_complex_2d_numeric(enum matio_classes matvar_class, const char *outpu
     return test_write_complex_numeric(matvar_class, output_name, dim_append, 2, dims);
 }
 
-
 /* Regression test: crafted MAT4 files with negative dimensions or
    out-of-range sparse indices must be rejected, valid files still read. */
 static int
