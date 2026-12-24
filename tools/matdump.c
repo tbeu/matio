@@ -9,6 +9,7 @@
 #include "matioConfig.h"
 #include "matio.h"
 #include <getopt.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -1206,8 +1207,15 @@ slab_select_valid(int rank, int *start, const int *stride, int *edge, matvar_t *
     } else if ( (matvar->rank != rank) && (rank != 1) ) {
         valid = 0;
     } else if ( rank == 1 ) {
-        for ( i = 0; i < matvar->rank; i++ )
-            nmemb *= matvar->dims[i];
+        for ( i = 0; i < matvar->rank; i++ ) {
+            if ( matvar->dims[i] < 1 )
+                return 0;
+            if ( matvar->dims[i] > (size_t)(INT_MAX / nmemb) ) {
+                fprintf(stderr, "variable is too large for a linear index");
+                return 0;
+            }
+            nmemb *= (int)matvar->dims[i];
+        }
         if ( *stride < 1 ) {
             /* Check stride is at least 1 */
             fprintf(stderr, "stride must be positive");
@@ -1279,6 +1287,12 @@ slab_select_valid(int rank, int *start, const int *stride, int *edge, matvar_t *
                 edge[i] = 1;
             } else if ( edge[i] > 0 ) {
                 edge[i] = (int)floor((double)(edge[i] - start[i] - 1) / (double)stride[i]) + 1;
+            }
+            /* The element count must fit in an int, as for the MAT4 and MAT5 readers */
+            if ( edge[i] < 1 || edge[i] > INT_MAX / nmemb ) {
+                fprintf(stderr, "selection out of bound on dimension %d", i + 1);
+                valid = 0;
+                break;
             }
             nmemb *= edge[i];
         }
