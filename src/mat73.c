@@ -1326,6 +1326,14 @@ Mat_H5ReadGroupInfo(mat_t *mat, matvar_t *matvar, hid_t dset_id)
         }
         matvar->dims = Mat_H5ReadDims(sparse_dset_id, &nelems, &matvar->rank);
         H5Dclose(sparse_dset_id);
+        if ( NULL != matvar->dims &&
+             (matvar->rank < 1 || matvar->rank > 2 || 0 == matvar->dims[0]) ) {
+            /* jc holds one entry per column plus one, so it is never empty:
+             * an empty jc would underflow the column count below to SIZE_MAX */
+            Mat_Critical("Sparse jc dataset must not be empty");
+            err = MATIO_E_FILE_FORMAT_VIOLATION;
+            goto done_group;
+        }
         if ( NULL != matvar->dims ) {
             if ( 1 == matvar->rank ) {
                 size_t *dims = (size_t *)realloc(matvar->dims, 2 * sizeof(*matvar->dims));

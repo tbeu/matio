@@ -20,3 +20,9 @@ AT_KEYWORDS([var_api])
 AT_CHECK([cp $srcdir/results/var_api_create_null_fieldname.out expout
           $builddir/test_mat var_api_create_null_fieldname],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Reject sparse variable with empty jc])
+AT_KEYWORDS([var_api])
+AT_CHECK([cp $srcdir/results/mat73_sparse_empty_jc.out expout
+          $builddir/test_mat mat73_sparse_empty_jc],[0],[expout],[])
+AT_CLEANUP
