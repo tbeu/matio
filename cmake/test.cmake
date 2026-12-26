@@ -22,6 +22,13 @@ if(MATIO_BUILD_TESTING)
         )
     endif()
 
+    add_executable(test_nested "${PROJECT_SOURCE_DIR}/test/test_nested.c")
+    target_link_libraries(test_nested PRIVATE matio)
+    target_include_directories(test_nested PUBLIC
+        "${PROJECT_SOURCE_DIR}/src"
+        "${PROJECT_BINARY_DIR}/src"
+    )
+
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
         set(MATIO_CTESTS_DIR ${PROJECT_BINARY_DIR}/tests)

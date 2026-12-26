@@ -1,0 +1,329 @@
+Exceeded maximum cell and struct nesting depth
+      Name: nested_struct
+      Rank: 2
+Class Type: Structure
+Fields[1] {
+          Name: f
+          Rank: 2
+    Class Type: Structure
+    Fields[1] {
+              Name: f
+              Rank: 2
+        Class Type: Structure
+        Fields[1] {
+                  Name: f
+                  Rank: 2
+            Class Type: Structure
+            Fields[1] {
+                      Name: f
+                      Rank: 2
+                Class Type: Structure
+                Fields[1] {
+                          Name: f
+                          Rank: 2
+                    Class Type: Structure
+                    Fields[1] {
+                              Name: f
+                              Rank: 2
+                        Class Type: Structure
+                        Fields[1] {
+                                  Name: f
+                                  Rank: 2
+                            Class Type: Structure
+                            Fields[1] {
+                                      Name: f
+                                      Rank: 2
+                                Class Type: Structure
+                                Fields[1] {
+                                          Name: f
+                                          Rank: 2
+                                    Class Type: Structure
+                                    Fields[1] {
+                                              Name: f
+                                              Rank: 2
+                                        Class Type: Structure
+                                        Fields[1] {
+                                                  Name: f
+                                                  Rank: 2
+                                            Class Type: Structure
+                                            Fields[1] {
+                                                      Name: f
+                                                      Rank: 2
+                                                Class Type: Structure
+                                                Fields[1] {
+                                                          Name: f
+                                                          Rank: 2
+                                                    Class Type: Structure
+                                                    Fields[1] {
+                                                              Name: f
+                                                              Rank: 2
+                                                        Class Type: Structure
+                                                        Fields[1] {
+                                                                  Name: f
+                                                                  Rank: 2
+                                                            Class Type: Structure
+                                                            Fields[1] {
+                                                                      Name: f
+                                                                      Rank: 2
+                                                                Class Type: Structure
+                                                                Fields[1] {
+                                                                          Name: f
+                                                                          Rank: 2
+                                                                    Class Type: Structure
+                                                                    Fields[1] {
+                                                                              Name: f
+                                                                              Rank: 2
+                                                                        Class Type: Structure
+                                                                        Fields[1] {
+                                                                                  Name: f
+                                                                                  Rank: 2
+                                                                            Class Type: Structure
+                                                                            Fields[1] {
+                                                                                      Name: f
+                                                                                      Rank: 2
+                                                                                Class Type: Structure
+                                                                                Fields[1] {
+                                                                                          Name: f
+                                                                                          Rank: 2
+                                                                                    Class Type: Structure
+                                                                                    Fields[1] {
+                                                                                              Name: f
+                                                                                              Rank: 2
+                                                                                        Class Type: Structure
+                                                                                        Fields[1] {
+                                                                                                  Name: f
+                                                                                                  Rank: 2
+                                                                                            Class Type: Structure
+                                                                                            Fields[1] {
+                                                                                                      Name: f
+                                                                                                      Rank: 2
+                                                                                                Class Type: Structure
+                                                                                                Fields[1] {
+                                                                                                          Name: f
+                                                                                                          Rank: 2
+                                                                                                    Class Type: Structure
+                                                                                                    Fields[1] {
+                                                                                                              Name: f
+                                                                                                              Rank: 2
+                                                                                                        Class Type: Structure
+                                                                                                        Fields[1] {
+                                                                                                                  Name: f
+                                                                                                                  Rank: 2
+                                                                                                            Class Type: Structure
+                                                                                                            Fields[1] {
+                                                                                                                      Name: f
+                                                                                                                      Rank: 2
+                                                                                                                Class Type: Structure
+                                                                                                                Fields[1] {
+                                                                                                                          Name: f
+                                                                                                                          Rank: 2
+                                                                                                                    Class Type: Structure
+                                                                                                                    Fields[1] {
+                                                                                                                              Name: f
+                                                                                                                              Rank: 2
+                                                                                                                        Class Type: Structure
+                                                                                                                        Fields[1] {
+                                                                                                                                  Name: f
+                                                                                                                                  Rank: 2
+                                                                                                                            Class Type: Structure
+                                                                                                                            Fields[1] {
+                                                                                                                                      Name: f
+                                                                                                                                      Rank: 2
+                                                                                                                                Class Type: Structure
+                                                                                                                                Fields[1] {
+                                                                                                                                          Name: f
+                                                                                                                                          Rank: 2
+                                                                                                                                    Class Type: Structure
+                                                                                                                                    Fields[1] {
+                                                                                                                                              Name: f
+                                                                                                                                              Rank: 2
+                                                                                                                                        Class Type: Structure
+                                                                                                                                        Fields[1] {
+                                                                                                                                                  Name: f
+                                                                                                                                                  Rank: 2
+                                                                                                                                            Class Type: Structure
+                                                                                                                                            Fields[1] {
+                                                                                                                                                      Name: f
+                                                                                                                                                      Rank: 2
+                                                                                                                                                Class Type: Structure
+                                                                                                                                                Fields[1] {
+                                                                                                                                                          Name: f
+                                                                                                                                                          Rank: 2
+                                                                                                                                                    Class Type: Structure
+                                                                                                                                                    Fields[1] {
+                                                                                                                                                              Name: f
+                                                                                                                                                              Rank: 2
+                                                                                                                                                        Class Type: Structure
+                                                                                                                                                        Fields[1] {
+                                                                                                                                                                  Name: f
+                                                                                                                                                                  Rank: 2
+                                                                                                                                                            Class Type: Structure
+                                                                                                                                                            Fields[1] {
+                                                                                                                                                                      Name: f
+                                                                                                                                                                      Rank: 2
+                                                                                                                                                                Class Type: Structure
+                                                                                                                                                                Fields[1] {
+                                                                                                                                                                          Name: f
+                                                                                                                                                                          Rank: 2
+                                                                                                                                                                    Class Type: Structure
+                                                                                                                                                                    Fields[1] {
+                                                                                                                                                                              Name: f
+                                                                                                                                                                              Rank: 2
+                                                                                                                                                                        Class Type: Structure
+                                                                                                                                                                        Fields[1] {
+                                                                                                                                                                                  Name: f
+                                                                                                                                                                                  Rank: 2
+                                                                                                                                                                            Class Type: Structure
+                                                                                                                                                                            Fields[1] {
+                                                                                                                                                                                      Name: f
+                                                                                                                                                                                      Rank: 2
+                                                                                                                                                                                Class Type: Structure
+                                                                                                                                                                                Fields[1] {
+                                                                                                                                                                                          Name: f
+                                                                                                                                                                                          Rank: 2
+                                                                                                                                                                                    Class Type: Structure
+                                                                                                                                                                                    Fields[1] {
+                                                                                                                                                                                              Name: f
+                                                                                                                                                                                              Rank: 2
+                                                                                                                                                                                        Class Type: Structure
+                                                                                                                                                                                        Fields[1] {
+                                                                                                                                                                                                  Name: f
+                                                                                                                                                                                                  Rank: 2
+                                                                                                                                                                                            Class Type: Structure
+                                                                                                                                                                                            Fields[1] {
+                                                                                                                                                                                                      Name: f
+                                                                                                                                                                                                      Rank: 2
+                                                                                                                                                                                                Class Type: Structure
+                                                                                                                                                                                                Fields[1] {
+                                                                                                                                                                                                          Name: f
+                                                                                                                                                                                                          Rank: 2
+                                                                                                                                                                                                    Class Type: Structure
+                                                                                                                                                                                                    Fields[1] {
+                                                                                                                                                                                                              Name: f
+                                                                                                                                                                                                              Rank: 2
+                                                                                                                                                                                                        Class Type: Structure
+                                                                                                                                                                                                        Fields[1] {
+                                                                                                                                                                                                                  Name: f
+                                                                                                                                                                                                                  Rank: 2
+                                                                                                                                                                                                            Class Type: Structure
+                                                                                                                                                                                                            Fields[1] {
+                                                                                                                                                                                                                      Name: f
+                                                                                                                                                                                                                      Rank: 2
+                                                                                                                                                                                                                Class Type: Structure
+                                                                                                                                                                                                                Fields[1] {
+                                                                                                                                                                                                                          Name: f
+                                                                                                                                                                                                                          Rank: 2
+                                                                                                                                                                                                                    Class Type: Structure
+                                                                                                                                                                                                                    Fields[1] {
+                                                                                                                                                                                                                              Name: f
+                                                                                                                                                                                                                              Rank: 2
+                                                                                                                                                                                                                        Class Type: Structure
+                                                                                                                                                                                                                        Fields[1] {
+                                                                                                                                                                                                                                  Name: f
+                                                                                                                                                                                                                                  Rank: 2
+                                                                                                                                                                                                                            Class Type: Structure
+                                                                                                                                                                                                                            Fields[1] {
+                                                                                                                                                                                                                                      Name: f
+                                                                                                                                                                                                                                      Rank: 2
+                                                                                                                                                                                                                                Class Type: Structure
+                                                                                                                                                                                                                                Fields[1] {
+                                                                                                                                                                                                                                          Name: f
+                                                                                                                                                                                                                                          Rank: 2
+                                                                                                                                                                                                                                    Class Type: Structure
+                                                                                                                                                                                                                                    Fields[1] {
+                                                                                                                                                                                                                                              Name: f
+                                                                                                                                                                                                                                              Rank: 2
+                                                                                                                                                                                                                                        Class Type: Structure
+                                                                                                                                                                                                                                        Fields[1] {
+                                                                                                                                                                                                                                                  Name: f
+                                                                                                                                                                                                                                                  Rank: 2
+                                                                                                                                                                                                                                            Class Type: Structure
+                                                                                                                                                                                                                                            Fields[1] {
+                                                                                                                                                                                                                                                      Name: f
+                                                                                                                                                                                                                                                      Rank: 2
+                                                                                                                                                                                                                                                Class Type: Structure
+                                                                                                                                                                                                                                                Fields[1] {
+                                                                                                                                                                                                                                                          Name: f
+                                                                                                                                                                                                                                                          Rank: 2
+                                                                                                                                                                                                                                                    Class Type: Structure
+                                                                                                                                                                                                                                                    Fields[1] {
+                                                                                                                                                                                                                                                              Name: f
+                                                                                                                                                                                                                                                              Rank: 2
+                                                                                                                                                                                                                                                        Class Type: Structure
+                                                                                                                                                                                                                                                        Fields[1] {
+                                                                                                                                                                                                                                                                  Name: f
+                                                                                                                                                                                                                                                                  Rank: 2
+                                                                                                                                                                                                                                                            Class Type: Structure
+                                                                                                                                                                                                                                                            Fields[1] {
+                                                                                                                                                                                                                                                                      Name: f
+                                                                                                                                                                                                                                                                      Rank: 2
+                                                                                                                                                                                                                                                                Class Type: Structure
+                                                                                                                                                                                                                                                                Fields[1] {
+                                                                                                                                                                                                                                                                          Name: f
+                                                                                                                                                                                                                                                                          Rank: 2
+                                                                                                                                                                                                                                                                    Class Type: Structure
+                                                                                                                                                                                                                                                                }
+                                                                                                                                                                                                                                                            }
+                                                                                                                                                                                                                                                        }
+                                                                                                                                                                                                                                                    }
+                                                                                                                                                                                                                                                }
+                                                                                                                                                                                                                                            }
+                                                                                                                                                                                                                                        }
+                                                                                                                                                                                                                                    }
+                                                                                                                                                                                                                                }
+                                                                                                                                                                                                                            }
+                                                                                                                                                                                                                        }
+                                                                                                                                                                                                                    }
+                                                                                                                                                                                                                }
+                                                                                                                                                                                                            }
+                                                                                                                                                                                                        }
+                                                                                                                                                                                                    }
+                                                                                                                                                                                                }
+                                                                                                                                                                                            }
+                                                                                                                                                                                        }
+                                                                                                                                                                                    }
+                                                                                                                                                                                }
+                                                                                                                                                                            }
+                                                                                                                                                                        }
+                                                                                                                                                                    }
+                                                                                                                                                                }
+                                                                                                                                                            }
+                                                                                                                                                        }
+                                                                                                                                                    }
+                                                                                                                                                }
+                                                                                                                                            }
+                                                                                                                                        }
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                    }
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
