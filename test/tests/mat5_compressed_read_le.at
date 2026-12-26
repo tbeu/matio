@@ -483,3 +483,19 @@ AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
 AT_CHECK([cp $srcdir/results/dump-short_stream_v7.out expout
          $builddir/../tools/matdump -d $srcdir/datasets/test_short_stream_v7.mat],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Read nested cell array exceeding maximum depth])
+AT_KEYWORDS([delete nesting])
+AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
+AT_CHECK([$builddir/test_nested cell zlib],[0],[],[])
+AT_CHECK([cp $srcdir/results/dump-issue350_nested_cell.out expout
+          $builddir/../tools/matdump -d issue350_nested_cell_zlib.mat],[0],[expout],[])
+AT_CLEANUP
+
+AT_SETUP([Read nested struct exceeding maximum depth])
+AT_KEYWORDS([delete nesting])
+AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
+AT_CHECK([$builddir/test_nested struct zlib],[0],[],[])
+AT_CHECK([cp $srcdir/results/dump-issue350_nested_struct.out expout
+          $builddir/../tools/matdump -d issue350_nested_struct_zlib.mat],[0],[expout],[])
+AT_CLEANUP
