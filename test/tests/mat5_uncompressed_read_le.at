@@ -394,3 +394,17 @@ AT_SETUP([Read struct with field array name])
 AT_CHECK([cp $srcdir/results/read-field_array_name.out expout
          $builddir/../tools/matdump -d $srcdir/datasets/field_array_name_uncompressed_le.mat],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Read nested cell array exceeding maximum depth])
+AT_KEYWORDS([delete nesting])
+AT_CHECK([$builddir/test_nested],[0],[],[])
+AT_CHECK([cp $srcdir/results/dump-issue350_nested_cell.out expout
+          $builddir/../tools/matdump -d issue350_nested_cell.mat],[0],[expout],[])
+AT_CLEANUP
+
+AT_SETUP([Read nested struct exceeding maximum depth])
+AT_KEYWORDS([delete nesting])
+AT_CHECK([$builddir/test_nested],[0],[],[])
+AT_CHECK([cp $srcdir/results/dump-issue350_nested_struct.out expout
+          $builddir/../tools/matdump -d issue350_nested_struct.mat],[0],[expout],[])
+AT_CLEANUP

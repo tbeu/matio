@@ -33,6 +33,8 @@
     (((a)&0x000000ff) <= MAT_C_OPAQUE) ? ((enum matio_classes)((a)&0x000000ff)) : MAT_C_EMPTY
 /** Class type mask */
 #define CLASS_TYPE_MASK 0x000000ff
+/** Maximum recursion depth when reading nested cell and struct variables */
+#define MAX_NEST_DEPTH 64
 /* clang-format on */
 
 #if !defined(MAX_READ_SIZE_WITHOUT_EOF_CHECK)
@@ -55,8 +57,8 @@ static int ReadSparse(mat_t *mat, const matvar_t *matvar, mat_uint32_t *n, mat_u
 static int GetMatrixMaxBufSize(matvar_t *matvar, size_t *size);
 static int GetEmptyMatrixMaxBufSize(const char *name, int rank, size_t *size);
 static size_t WriteCharData(mat_t *mat, void *data, size_t N, enum matio_types data_type);
-static size_t ReadNextCell(mat_t *mat, matvar_t *matvar);
-static size_t ReadNextStructField(mat_t *mat, matvar_t *matvar);
+static size_t ReadNextCell(mat_t *mat, matvar_t *matvar, int depth);
+static size_t ReadNextStructField(mat_t *mat, matvar_t *matvar, int depth);
 static size_t ReadNextFunctionHandle(mat_t *mat, matvar_t *matvar);
 static int ReadRankDims(mat_t *mat, matvar_t *matvar, enum matio_types data_type,
                         mat_uint32_t nbytes, size_t *read_bytes);
@@ -1098,12 +1100,17 @@ WriteCompressedData(mat_t *mat, z_streamp z, void *data, size_t N, enum matio_ty
  * @return Number of bytes read
  */
 static size_t
-ReadNextCell(mat_t *mat, matvar_t *matvar)
+ReadNextCell(mat_t *mat, matvar_t *matvar, int depth)
 {
     size_t bytesread = 0;
     int err;
     matvar_t **cells = NULL;
     size_t nelems = 1;
+
+    if ( depth > MAX_NEST_DEPTH ) {
+        Mat_Critical("Exceeded maximum cell and struct nesting depth");
+        return bytesread;
+    }
 
     err = Mat_MulDims(matvar, &nelems);
     if ( err ) {
@@ -1332,9 +1339,9 @@ ReadNextCell(mat_t *mat, matvar_t *matvar)
                         if ( cells[i]->internal->datapos != -1L ) {
                             cells[i]->internal->datapos -= matvar->internal->z->avail_in;
                             if ( cells[i]->class_type == MAT_C_STRUCT )
-                                bytesread += ReadNextStructField(mat, cells[i]);
+                                bytesread += ReadNextStructField(mat, cells[i], depth + 1);
                             else if ( cells[i]->class_type == MAT_C_CELL )
-                                bytesread += ReadNextCell(mat, cells[i]);
+                                bytesread += ReadNextCell(mat, cells[i], depth + 1);
                             else if ( nBytes <= (1 << MAX_WBITS) ) {
                                 /* Memory optimization: Read data if less in size
                                    than the zlib inflate state (approximately) */
@@ -1540,9 +1547,9 @@ ReadNextCell(mat_t *mat, matvar_t *matvar)
             cells[i]->internal->datapos = MatTell(mat);
             if ( cells[i]->internal->datapos != -1L ) {
                 if ( cells[i]->class_type == MAT_C_STRUCT )
-                    bytesread += ReadNextStructField(mat, cells[i]);
+                    bytesread += ReadNextStructField(mat, cells[i], depth + 1);
                 if ( cells[i]->class_type == MAT_C_CELL )
-                    bytesread += ReadNextCell(mat, cells[i]);
+                    bytesread += ReadNextCell(mat, cells[i], depth + 1);
                 (void)MatSeek(mat, cells[i]->internal->datapos + nBytes, SEEK_SET);
             } else {
                 Mat_Critical("Couldn't determine file position");
@@ -1604,12 +1611,17 @@ AllocateStructFields(matvar_t *matvar, size_t nelems, size_t nfields, size_t *ne
  * @return Number of bytes read
  */
 static size_t
-ReadNextStructField(mat_t *mat, matvar_t *matvar)
+ReadNextStructField(mat_t *mat, matvar_t *matvar, int depth)
 {
     int err;
     size_t bytesread = 0;
     matvar_t **fields = NULL;
     size_t nelems = 1, nelems_x_nfields;
+
+    if ( depth > MAX_NEST_DEPTH ) {
+        Mat_Critical("Exceeded maximum cell and struct nesting depth");
+        return bytesread;
+    }
 
     err = Mat_MulDims(matvar, &nelems);
     if ( err ) {
@@ -1856,9 +1868,9 @@ ReadNextStructField(mat_t *mat, matvar_t *matvar)
                         if ( fields[i]->internal->datapos != -1L ) {
                             fields[i]->internal->datapos -= matvar->internal->z->avail_in;
                             if ( fields[i]->class_type == MAT_C_STRUCT )
-                                bytesread += ReadNextStructField(mat, fields[i]);
+                                bytesread += ReadNextStructField(mat, fields[i], depth + 1);
                             else if ( fields[i]->class_type == MAT_C_CELL )
-                                bytesread += ReadNextCell(mat, fields[i]);
+                                bytesread += ReadNextCell(mat, fields[i], depth + 1);
                             else if ( nBytes <= (1 << MAX_WBITS) ) {
                                 /* Memory optimization: Read data if less in size
                                    than the zlib inflate state (approximately) */
@@ -2165,7 +2177,8 @@ ReadNextStructField(mat_t *mat, matvar_t *matvar)
                                                 }
                                                 fields[i]->internal->datapos = MatTell(mat);
                                                 if ( fields[i]->internal->datapos != -1L ) {
-                                                    bytesread += ReadNextCell(mat, fields[i]);
+                                                    bytesread +=
+                                                        ReadNextCell(mat, fields[i], depth + 1);
                                                 }
                                             }
                                         }
@@ -2212,9 +2225,9 @@ ReadNextStructField(mat_t *mat, matvar_t *matvar)
                     fields[i]->internal->datapos = MatTell(mat);
                     if ( fields[i]->internal->datapos != -1L ) {
                         if ( fields[i]->class_type == MAT_C_STRUCT )
-                            bytesread += ReadNextStructField(mat, fields[i]);
+                            bytesread += ReadNextStructField(mat, fields[i], depth + 1);
                         else if ( fields[i]->class_type == MAT_C_CELL )
-                            bytesread += ReadNextCell(mat, fields[i]);
+                            bytesread += ReadNextCell(mat, fields[i], depth + 1);
                         (void)MatSeek(mat, fields[i]->internal->datapos + nBytes, SEEK_SET);
                     } else {
                         Mat_Critical("Couldn't determine file position");
@@ -6151,7 +6164,7 @@ ReadOpaqueInfo5(mat_t *mat, matvar_t *matvar, const mat_uint32_t *name_tag)
                 matvar->class_type = MAT_C_STRUCT;
                 matvar->data_type = MAT_T_STRUCT;
                 matvar->data_size = sizeof(matvar_t *);
-                (void)ReadNextStructField(mat, matvar);
+                (void)ReadNextStructField(mat, matvar, 0);
 
                 free(meta);
                 return MATIO_E_NO_ERROR;
@@ -6439,7 +6452,7 @@ ReadCompressedOpaqueInfo5(mat_t *mat, matvar_t *matvar, size_t *bytesread)
                 matvar->class_type = MAT_C_STRUCT;
                 matvar->data_type = MAT_T_STRUCT;
                 matvar->data_size = sizeof(matvar_t *);
-                (void)ReadNextStructField(mat, matvar);
+                (void)ReadNextStructField(mat, matvar, 0);
 
                 return MATIO_E_NO_ERROR;
             }
@@ -6767,9 +6780,9 @@ Mat_VarReadNextInfo5(mat_t *mat)
                     }
                 }
                 if ( matvar->class_type == MAT_C_STRUCT )
-                    (void)ReadNextStructField(mat, matvar);
+                    (void)ReadNextStructField(mat, matvar, 0);
                 else if ( matvar->class_type == MAT_C_CELL )
-                    (void)ReadNextCell(mat, matvar);
+                    (void)ReadNextCell(mat, matvar, 0);
                 (void)MatSeek(mat, -(mat_off_t)matvar->internal->z->avail_in, SEEK_CUR);
                 matvar->internal->datapos = MatTell(mat);
                 if ( matvar->internal->datapos == -1L ) {
@@ -6927,9 +6940,9 @@ Mat_VarReadNextInfo5(mat_t *mat)
                     }
                 }
                 if ( matvar->class_type == MAT_C_STRUCT )
-                    (void)ReadNextStructField(mat, matvar);
+                    (void)ReadNextStructField(mat, matvar, 0);
                 else if ( matvar->class_type == MAT_C_CELL )
-                    (void)ReadNextCell(mat, matvar);
+                    (void)ReadNextCell(mat, matvar, 0);
                 else if ( matvar->class_type == MAT_C_FUNCTION )
                     (void)ReadNextFunctionHandle(mat, matvar);
                 matvar->internal->datapos = MatTell(mat);

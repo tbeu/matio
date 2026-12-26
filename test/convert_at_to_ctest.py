@@ -28,6 +28,7 @@ condition_mapping = {
 command_mapping = {
     '$srcdir/': '${PROJECT_SOURCE_DIR}/test/',
     '$builddir/test_mat': '$<TARGET_FILE:test_mat>',
+    '$builddir/test_nested': '$<TARGET_FILE:test_nested>',
     '$builddir/../tools/matdump': '$<TARGET_FILE:matdump>',
 }
 
