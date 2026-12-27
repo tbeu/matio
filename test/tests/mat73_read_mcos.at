@@ -875,3 +875,17 @@ AT_SKIP_IF([test $MAT73 -ne 1])
 AT_CHECK([cp $srcdir/results/dump-mcos-type_systems_v73-hd.out expout
           $builddir/../tools/matdump -h -d $srcdir/datasets/test_type_systems_v73.mat],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Delete MCOS dynamic object v73 after read])
+AT_KEYWORDS([mcos delete])
+AT_SKIP_IF([test $MCOS -ne 1])
+AT_SKIP_IF([test $MAT73 -ne 1])
+AT_CHECK([$builddir/test_mat -o test_delete_dynamic_v73.mat read_delete $srcdir/datasets/test_dynamic_v73.mat obj],[0],[],[])
+AT_CLEANUP
+
+AT_SETUP([Delete MCOS handle cycle v73 after read])
+AT_KEYWORDS([mcos delete])
+AT_SKIP_IF([test $MCOS -ne 1])
+AT_SKIP_IF([test $MAT73 -ne 1])
+AT_CHECK([$builddir/test_mat -o test_delete_cycle_v73.mat read_delete $srcdir/datasets/test_mcos_handle_cycle_v73.mat cyc],[0],[],[])
+AT_CLEANUP
