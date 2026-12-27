@@ -1006,9 +1006,10 @@ ReadDataSlab1(mat_t *mat, void *data, enum matio_classes class_type, enum matio_
 
 #define READ_DATA_SLAB2(ReadDataFunc)                                                \
     do {                                                                             \
-        /* If stride[0] is 1 and stride[1] is 1, we are reading all of the */        \
-        /* data so get rid of the loops. */                                          \
+        /* If all rows of consecutive columns are read, the data is contiguous */    \
+        /* so get rid of the loops. */                                               \
         if ( (stride[0] == 1 && (size_t)edge[0] == dims[0]) && (stride[1] == 1) ) {  \
+            (void)MatSeek(mat, (mat_off_t)start[1] * dims[0] * data_size, SEEK_CUR); \
             err = ReadDataFunc(mat, ptr, data_type, (ptrdiff_t)edge[0] * edge[1]);   \
         } else {                                                                     \
             row_stride = (mat_off_t)(stride[0] - 1) * data_size;                     \
