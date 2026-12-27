@@ -191,6 +191,7 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(results_dir)/dump-mat_copy-partial.out \
                  $(results_dir)/dump-var1.out \
                  $(results_dir)/dump-var1-2.out \
+                 $(results_dir)/dump-var1-3.out \
                  $(results_dir)/dump-var2x-field2-1.out \
                  $(results_dir)/dump-var2x-field2-2.out \
                  $(results_dir)/dump-var2x-field2-3.out \
@@ -203,6 +204,7 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(results_dir)/dump-var8x-4.out \
                  $(results_dir)/dump-var11.out \
                  $(results_dir)/dump-var11-2.out \
+                 $(results_dir)/dump-var11-3.out \
                  $(results_dir)/dump-var70-1.out \
                  $(results_dir)/dump-var70-2.out \
                  $(results_dir)/dump-var71-1.out \
