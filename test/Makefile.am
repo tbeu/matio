@@ -170,6 +170,8 @@ TEST_DATAFILES = $(datasets_dir)/large_struct_compressed_le.mat \
                  $(results_dir)/dir-73_be.out \
                  $(results_dir)/dir-v73_external_link.out \
                  $(results_dir)/dump-issue321.out \
+                 $(results_dir)/dump-issue350_nested_cell.out \
+                 $(results_dir)/dump-issue350_nested_struct.out \
                  $(results_dir)/dump-short_stream_v7.out \
                  $(results_dir)/dump-short_stream_v7_slab.out \
                  $(results_dir)/dump-v73_external_link.out \
@@ -836,7 +838,7 @@ AM_LDFLAGS  = $(FCLDFLAGS)
 TEST_LIBS   = $(top_builddir)/src/libmatio.la $(GETOPT_LIBS) $(HDF5_LIBS) $(ZLIB_LIBS)
 TEST_LFLAGS = -L$(top_builddir)/src
 
-noinst_PROGRAMS = test_mat test_snprintf
+noinst_PROGRAMS = test_mat test_snprintf test_nested
 
 if ENABLE_FORTRAN
 noinst_PROGRAMS += test_matf
@@ -855,6 +857,10 @@ test_mat_LDFLAGS = $(TEST_LFLAGS)
 test_snprintf_SOURCES = test_snprintf.c
 test_snprintf_LDADD   = $(SNPRINTF_LIBS)
 test_snprintf_LDFLAGS = -L$(top_builddir)/snprintf
+
+test_nested_SOURCES = test_nested.c
+test_nested_LDADD   = $(TEST_LIBS)
+test_nested_LDFLAGS = $(TEST_LFLAGS)
 
 atconfig: $(top_builddir)/config.status
 	cd $(top_builddir) && ./config.status tests/$@
