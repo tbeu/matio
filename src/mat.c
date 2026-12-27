@@ -1090,6 +1090,12 @@ Mat_Close(mat_t *mat)
     int err = MATIO_E_NO_ERROR;
 
     if ( NULL != mat ) {
+#if defined(MCOS) && MCOS
+        if ( NULL != mat->mcos ) {
+            Mat_MCOS_Free(mat->mcos);
+            mat->mcos = NULL;
+        }
+#endif
 #if defined(MAT73) && MAT73
         if ( mat->version == 0x0200 ) {
             err = Mat_Close73(mat);
@@ -1105,12 +1111,6 @@ Mat_Close(mat_t *mat)
         }
         free(mat->header);
         free(mat->subsys_offset);
-#if defined(MCOS) && MCOS
-        if ( NULL != mat->mcos ) {
-            Mat_MCOS_Free(mat->mcos);
-            mat->mcos = NULL;
-        }
-#endif
         free(mat->filename);
         if ( NULL != mat->dir ) {
             size_t i;
@@ -1833,7 +1833,11 @@ Mat_VarDelete(mat_t *mat, const char *name)
             dir = tmp->dir; /* Keep directory for later assignment */
             tmp->dir = NULL;
             n = tmp->num_datasets;
-            Mat_Close(tmp);
+            {
+                int close_err = Mat_Close(tmp);
+                if ( !err )
+                    err = close_err;
+            }
             if ( err && NULL != dir ) {
                 size_t i;
                 for ( i = 0; i < n; i++ ) {
@@ -1844,16 +1848,22 @@ Mat_VarDelete(mat_t *mat, const char *name)
 
             if ( !err ) {
                 char *new_name = strdup(mat->filename);
-#if defined(MAT73) && MAT73
-                if ( mat_file_ver == MAT_FT_MAT73 ) {
-                    /* err = */ Mat_Close73(mat);
+#if defined(MCOS) && MCOS
+                if ( NULL != mat->mcos ) {
+                    Mat_MCOS_Free(mat->mcos);
+                    mat->mcos = NULL;
                 }
 #endif
-                if ( mat->fp != NULL ) {
-                    fclose((FILE *)mat->fp);
+#if defined(MAT73) && MAT73
+                if ( mat_file_ver == MAT_FT_MAT73 ) {
+                    err = Mat_Close73(mat);
+                }
+#endif
+                if ( !err && mat->fp != NULL ) {
+                    if ( 0 != fclose((FILE *)mat->fp) )
+                        err = MATIO_E_FILESYSTEM_ERROR_ON_CLOSE;
                     mat->fp = NULL;
                 }
-                err = Mat_CopyFile(path_buf, new_name);
                 if ( err ) {
                     if ( NULL != dir ) {
                         size_t i;
@@ -1863,7 +1873,24 @@ Mat_VarDelete(mat_t *mat, const char *name)
                         }
                         free(dir);
                     }
+                    if ( remove(path_buf) != 0 )
+                        Mat_Critical("Cannot remove file \"%s\"", path_buf);
+                    else if ( *dir_buf != '\0' && remove(dir_buf) != 0 )
+                        Mat_Critical("Cannot remove directory \"%s\"", dir_buf);
+                } else if ( (err = Mat_CopyFile(path_buf, new_name)) != 0 ) {
+                    if ( NULL != dir ) {
+                        size_t i;
+                        for ( i = 0; i < n; i++ ) {
+                            if ( dir[i] )
+                                free(dir[i]);
+                        }
+                        free(dir);
+                    }
                     Mat_Critical("Cannot copy file from \"%s\" to \"%s\"", path_buf, new_name);
+                    if ( remove(path_buf) != 0 )
+                        Mat_Critical("Cannot remove file \"%s\"", path_buf);
+                    else if ( *dir_buf != '\0' && remove(dir_buf) != 0 )
+                        Mat_Critical("Cannot remove directory \"%s\"", dir_buf);
                 } else if ( (err = remove(path_buf)) != 0 ) {
                     err = MATIO_E_UNKNOWN_ERROR;
                     if ( NULL != dir ) {
@@ -1908,6 +1935,14 @@ Mat_VarDelete(mat_t *mat, const char *name)
                         mat->num_datasets = n;
                         mat->dir = dir;
                     } else {
+                        if ( NULL != dir ) {
+                            size_t i;
+                            for ( i = 0; i < n; i++ ) {
+                                if ( dir[i] )
+                                    free(dir[i]);
+                            }
+                            free(dir);
+                        }
                         Mat_Critical("Cannot open file \"%s\"", new_name);
                         err = MATIO_E_FILESYSTEM_COULD_NOT_OPEN;
                     }

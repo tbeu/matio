@@ -4471,11 +4471,81 @@ test_delete(char *file, const char *name)
     mat = Mat_Open(file, MAT_ACC_RDWR);
     if ( mat != NULL ) {
         err = Mat_VarDelete(mat, name);
-        Mat_Close(mat);
+        if ( Mat_Close(mat) != 0 )
+            err = 1;
     } else {
         Mat_Critical("MAT file %s doesn't exist", file);
         err = 1;
     }
+    return err;
+}
+
+static int
+test_read_delete(const char *src_file, const char *dst_file, const char *name)
+{
+    int err = 0;
+    FILE *in;
+    FILE *out;
+    char buf[4096];
+    size_t n;
+    mat_t *mat;
+    matvar_t *matvar;
+
+    in = fopen(src_file, "rb");
+    if ( in == NULL ) {
+        Mat_Critical("MAT file %s doesn't exist", src_file);
+        return 1;
+    }
+    out = fopen(dst_file, "wb");
+    if ( out == NULL ) {
+        fclose(in);
+        Mat_Critical("Cannot open %s for writing", dst_file);
+        return 1;
+    }
+    while ( (n = fread(buf, 1, sizeof(buf), in)) > 0 ) {
+        if ( fwrite(buf, 1, n, out) != n ) {
+            fclose(in);
+            fclose(out);
+            return 1;
+        }
+    }
+    fclose(in);
+    if ( fclose(out) != 0 )
+        return 1;
+
+    mat = Mat_Open(dst_file, MAT_ACC_RDWR);
+    if ( mat == NULL ) {
+        Mat_Critical("MAT file %s doesn't exist", dst_file);
+        return 1;
+    }
+
+    matvar = Mat_VarRead(mat, name);
+    if ( matvar == NULL ) {
+        Mat_Close(mat);
+        return 1;
+    }
+    Mat_VarFree(matvar);
+
+    err = Mat_VarDelete(mat, name);
+    if ( Mat_Close(mat) != 0 )
+        err = 1;
+    if ( err != 0 )
+        return err;
+
+    mat = Mat_Open(dst_file, MAT_ACC_RDONLY);
+    if ( mat == NULL )
+        return 1;
+    {
+        size_t i, n = 0;
+        char *const *dir = Mat_GetDir(mat, &n);
+        for ( i = 0; i < n; i++ ) {
+            if ( dir[i] != NULL && 0 == strcmp(dir[i], name) )
+                err = 1;
+        }
+    }
+    if ( Mat_Close(mat) != 0 )
+        err = 1;
+
     return err;
 }
 
@@ -4658,6 +4728,13 @@ main(int argc, char *argv[])
         } else if ( !strcasecmp(argv[k], "delete") ) {
             k++;
             err += test_delete(argv[k], argv[k + 1]);
+            k += 2;
+            ntests++;
+        } else if ( !strcasecmp(argv[k], "read_delete") ) {
+            k++;
+            if ( NULL == output_name )
+                output_name = "test_read_delete.mat";
+            err += test_read_delete(argv[k], output_name, argv[k + 1]);
             k += 2;
             ntests++;
         } else if ( !strcasecmp(argv[k], "directory") ) {

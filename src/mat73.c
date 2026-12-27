@@ -3414,12 +3414,16 @@ int
 Mat_Close73(mat_t *mat)
 {
     int err = MATIO_E_NO_ERROR;
-    if ( mat->refs_id >= 0 )
+    if ( mat->refs_id >= 0 ) {
         H5Gclose(mat->refs_id);
-    if ( H5Fclose(*(hid_t *)mat->fp) < 0 )
-        err = MATIO_E_FILESYSTEM_ERROR_ON_CLOSE;
-    free(mat->fp);
-    mat->fp = NULL;
+        mat->refs_id = -1;
+    }
+    if ( mat->fp != NULL ) {
+        if ( H5Fclose(*(hid_t *)mat->fp) < 0 )
+            err = MATIO_E_FILESYSTEM_ERROR_ON_CLOSE;
+        free(mat->fp);
+        mat->fp = NULL;
+    }
     return err;
 }
 

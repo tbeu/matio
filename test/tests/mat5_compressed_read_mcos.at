@@ -1115,3 +1115,17 @@ AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
 AT_CHECK([cp $srcdir/results/dump-mcos-figure-hd.out expout
           $builddir/../tools/matdump -h -d $srcdir/datasets/test_figure.fig],[0],[expout],[])
 AT_CLEANUP
+
+AT_SETUP([Delete MCOS dynamic object v7 after read])
+AT_KEYWORDS([mcos delete])
+AT_SKIP_IF([test $MCOS -ne 1])
+AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
+AT_CHECK([$builddir/test_mat -o test_delete_dynamic_v7.mat read_delete $srcdir/datasets/test_dynamic_v7.mat obj],[0],[],[])
+AT_CLEANUP
+
+AT_SETUP([Delete MCOS handle cycle v7 after read])
+AT_KEYWORDS([mcos delete])
+AT_SKIP_IF([test $MCOS -ne 1])
+AT_SKIP_IF([test $COMPRESSION_ZLIB -ne 1])
+AT_CHECK([$builddir/test_mat -o test_delete_cycle_v7.mat read_delete $srcdir/datasets/test_mcos_handle_cycle_v7.mat cyc],[0],[],[])
+AT_CLEANUP
