@@ -2306,9 +2306,10 @@ ReadRankDims(mat_t *mat, matvar_t *matvar, enum matio_types data_type, mat_uint3
     int err = MATIO_E_NO_ERROR;
     /* Rank and dimension */
     if ( data_type != MAT_T_INT32 || nbytes % sizeof(mat_uint32_t) != 0 ) {
-        Mat_Critical("Reading dimensions expected MAT_T_INT32 data with a length "
-                     "that is a multiple of 4, got type %d and length %u",
-                     data_type, nbytes);
+        Mat_Critical(
+            "Reading dimensions expected MAT_T_INT32 data with a length "
+            "that is a multiple of 4, got type %d and length %u",
+            data_type, nbytes);
         return MATIO_E_FILE_FORMAT_VIOLATION;
     }
     if ( data_type == MAT_T_INT32 ) {
@@ -6647,9 +6648,10 @@ Mat_VarReadNextInfo5(mat_t *mat)
             /* Array flags */
             if ( (uncomp_buf[0] != MAT_T_UINT32 && uncomp_buf[0] != MAT_T_INT32) ||
                  uncomp_buf[1] != 8 ) {
-                Mat_Critical("Reading array flags expected MAT_T_UINT32 data of length 8, "
-                             "got type %u and length %u",
-                             uncomp_buf[0], uncomp_buf[1]);
+                Mat_Critical(
+                    "Reading array flags expected MAT_T_UINT32 data of length 8, "
+                    "got type %u and length %u",
+                    uncomp_buf[0], uncomp_buf[1]);
                 Mat_VarFree(matvar);
                 matvar = NULL;
                 break;
@@ -6781,9 +6783,10 @@ Mat_VarReadNextInfo5(mat_t *mat)
                             matvar->name[len] = '\0';
                         }
                     } else {
-                        Mat_Critical("Reading variable name expected MAT_T_INT8 data, "
-                                     "got tag %u",
-                                     uncomp_buf[0]);
+                        Mat_Critical(
+                            "Reading variable name expected MAT_T_INT8 data, "
+                            "got tag %u",
+                            uncomp_buf[0]);
                         Mat_VarFree(matvar);
                         matvar = NULL;
                         break;
@@ -6849,9 +6852,10 @@ Mat_VarReadNextInfo5(mat_t *mat)
 
             /* Array flags */
             if ( (buf[0] != MAT_T_UINT32 && buf[0] != MAT_T_INT32) || buf[1] != 8 ) {
-                Mat_Critical("Reading array flags expected MAT_T_UINT32 data of length 8, "
-                             "got type %u and length %u",
-                             buf[0], buf[1]);
+                Mat_Critical(
+                    "Reading array flags expected MAT_T_UINT32 data of length 8, "
+                    "got type %u and length %u",
+                    buf[0], buf[1]);
                 Mat_VarFree(matvar);
                 matvar = NULL;
                 (void)MatSeek(mat, fpos, SEEK_SET);
@@ -6957,9 +6961,10 @@ Mat_VarReadNextInfo5(mat_t *mat)
                             matvar->name[len] = '\0';
                         }
                     } else {
-                        Mat_Critical("Reading variable name expected MAT_T_INT8 data, "
-                                     "got tag %u",
-                                     buf[0]);
+                        Mat_Critical(
+                            "Reading variable name expected MAT_T_INT8 data, "
+                            "got tag %u",
+                            buf[0]);
                         Mat_VarFree(matvar);
                         matvar = NULL;
                         (void)MatSeek(mat, fpos, SEEK_SET);
