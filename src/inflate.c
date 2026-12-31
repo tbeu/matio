@@ -206,8 +206,11 @@ InflateRankDims(mat_t *mat, z_streamp z, void *buf, size_t nBytes, mat_uint32_t 
         Mat_uint32Swap(tag);
         Mat_uint32Swap(tag + 1);
     }
-    if ( (tag[0] & 0x0000ffff) != MAT_T_INT32 ) {
-        Mat_Critical("InflateRankDims: Reading dimensions expected type MAT_T_INT32");
+    if ( tag[0] != MAT_T_INT32 || tag[1] % sizeof(mat_uint32_t) != 0 ) {
+        Mat_Critical(
+            "InflateRankDims: Reading dimensions expected MAT_T_INT32 data "
+            "with a length that is a multiple of 4, got type %u and length %u",
+            tag[0], tag[1]);
         return MATIO_E_FILE_FORMAT_VIOLATION;
     }
     rank = tag[1];
